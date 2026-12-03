@@ -3,6 +3,8 @@
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.dataset.openDialog) document.getElementById(button.dataset.openDialog)?.showModal();
+  if ("closeDialog" in button.dataset) button.closest("dialog")?.close();
   if (button.dataset.confirm && !window.confirm(button.dataset.confirm)) event.preventDefault();
   if (button.dataset.copy) {
     try {
@@ -38,6 +40,7 @@ async function checkDevice() {
     const device = await response.json();
     renderDevice(device);
     if (device.active) setTimeout(checkDevice, 2000);
+    else window.location.reload();
   } catch {
     codexState.textContent = "연결 상태를 불러오지 못했습니다.";
   }
@@ -59,12 +62,16 @@ function quotaLine(limit) {
   return windows.join(" / ");
 }
 
-document.getElementById("refresh-codex")?.addEventListener("click", async (event) => {
-  const button = event.currentTarget;
+const refreshCodex = document.getElementById("refresh-codex");
+const selectedCodex = document.getElementById("codex-connection");
+
+async function loadCodexDetails() {
+  const button = refreshCodex;
   const info = document.getElementById("codex-info");
   button.disabled = true;
   try {
-    const response = await fetch("/codex");
+    const connection = new URLSearchParams({connection: selectedCodex.value});
+    const response = await fetch("/codex?" + connection);
     if (!response.ok || response.redirected) throw new Error();
     const data = await response.json();
     const models = document.getElementById("codex-models");
@@ -84,4 +91,6 @@ document.getElementById("refresh-codex")?.addEventListener("click", async (event
   } finally {
     button.disabled = false;
   }
-});
+}
+refreshCodex?.addEventListener("click", loadCodexDetails);
+selectedCodex?.addEventListener("change", loadCodexDetails);

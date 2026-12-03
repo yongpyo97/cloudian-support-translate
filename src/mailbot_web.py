@@ -24,11 +24,11 @@ from waitress import create_server
 
 import mailbot
 import mailbot_reply
-from mailbot_codex import codex_environment
+from mailbot_codex import codex_session
 from mailbot_gui_worker import NETWORK_ERRORS, account_key
 from mailbot_imap import ImapLoginError
 from mailbot_service import BotService, service_lock
-from mailbot_web_codex import DeviceLogin
+from mailbot_web_codex import CodexConnections, DeviceLogin
 from mailbot_web_settings import Settings, account_from_form, check_telegram, runtime_settings, telegram_from_form
 
 
@@ -53,9 +53,10 @@ class LogBuffer(logging.Handler):
 def codex_ready(codex):
     if not codex:
         return False
-    result = subprocess.run([codex, "login", "status", "-c", mailbot.CHATGPT_AUTH],
-                            env=codex_environment(), capture_output=True, timeout=15)
-    return result.returncode == 0
+    with codex_session(codex) as (executable, environment):
+        result = subprocess.run([executable, "login", "status", "-c", mailbot.CHATGPT_AUTH],
+                                env=environment, capture_output=True, timeout=15)
+        return result.returncode == 0
 
 
 def create_app(settings_store, service, device_login, logs, *, password, session_key, secure=True, hosts=None):
@@ -64,6 +65,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                       MAX_CONTENT_LENGTH=192 * 1024, TRUSTED_HOSTS=hosts)
     changes = threading.RLock()
     config = settings_store.path
+    connections = device_login.connections
     start_retry = 0.0
     applied = False
 
@@ -71,8 +73,10 @@ def create_app(settings_store, service, device_login, logs, *, password, session
         nonlocal applied, start_retry
         applied = False
         start_retry = time.monotonic() + 15
-        codex = mailbot.find_codex()
-        if not settings["accounts"] or not settings.get("linux_token") or not codex_ready(codex):
+        if not settings["accounts"] or not settings.get("linux_token"):
+            return False
+        codex = connections.executable(connections.selected(settings))
+        if not codex_ready(codex):
             return False
         normalized, saved = runtime_settings(settings)
         if settings.get("web_paused"):
@@ -163,7 +167,8 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                                    notices=notices, chats=chats, members=members, allowed=allowed, manual=manual,
                                    device=device_login.snapshot(), log_lines=list(logs.lines.copy()), applied=applied,
                                    default_prompt=mailbot.DEFAULT_REPLY_PROMPT, reply_model=mailbot_reply.REPLY_MODEL,
-                                   has_token=bool(settings.get("linux_token")))
+                                   has_token=bool(settings.get("linux_token")), codex_connections=connections.list(),
+                                   selected_codex=connections.selected(settings))
 
     @app.post("/settings/<section>")
     def settings_action(section):
@@ -175,7 +180,10 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                           "reply_translation_prompt", "reply_greeting", "reply_signature")
                 values = {field: form.get(field, "").strip() for field in fields}
                 values["codex_model"] = values["codex_model"] or None
-                settings.update(mailbot.runtime_options(settings | values))
+                connection = form.get("codex_connection", "")
+                if connection and connection not in dict(connections.list()):
+                    raise ValueError("사용할 Codex 연결을 다시 선택하세요.")
+                settings.update(mailbot.runtime_options(settings | values), codex_connection=connection)
                 save(settings, restart=True)
             elif section == "appearance":
                 theme = form.get("ui_theme")
@@ -341,15 +349,54 @@ def create_app(settings_store, service, device_login, logs, *, password, session
 
     @app.get("/codex")
     def codex_info():
-        codex = mailbot.find_codex()
-        if not codex:
-            raise ValueError("Codex CLI를 찾지 못했습니다.")
+        connection = request.args.get("connection")
+        if connection is None:
+            with changes:
+                connection = connections.selected(settings_store.read())
+        codex = connections.executable(connection)
+        if codex is None:
+            return {"models": [], "account": None, "limits": None, "device": device_login.snapshot()}
         models, account, limits = mailbot.read_codex_info(codex, include_account=True)
         return {"models": models, "account": account, "limits": limits, "device": device_login.snapshot()}
 
     @app.post("/codex/login")
     def connect_codex():
-        device_login.start()
+        label = " ".join(request.form.get("label", "").split()) or "웹 Codex"
+        if len(label) > 40:
+            raise ValueError("Codex 연결 이름은 40자 이내로 입력하세요.")
+        device_login.start(label)
+        return redirect(url_for("dashboard", _anchor="translation"))
+
+    @app.post("/codex/cancel")
+    def cancel_codex():
+        device_login.close()
+        return redirect(url_for("dashboard", _anchor="translation"))
+
+    @app.post("/codex/disconnect")
+    def disconnect_codex():
+        nonlocal applied
+        if request.form.get("confirm") != "1":
+            abort(400)
+        connection = request.form.get("connection", "")
+        with changes:
+            registered = dict(connections.list())
+            if connection not in registered:
+                return redirect(url_for("dashboard", _anchor="translation"))
+            settings = settings_store.read()
+            selected = connections.selected(settings) == connection
+            if selected:
+                service.worker.request("pause")
+            try:
+                connections.remove(connection)
+            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+                if selected and not settings.get("web_paused"):
+                    service.worker.request("resume")
+                raise ValueError("Codex 연결을 해제하지 못했습니다. 다시 시도하세요.") from None
+            if selected:
+                applied = False
+                settings.update(codex_connection="", web_paused=True)
+                save(settings)
+        flash(f"{registered[connection]} 연결을 삭제했습니다.")
         return redirect(url_for("dashboard", _anchor="translation"))
 
     @app.post("/worker/<action>")
@@ -409,11 +456,12 @@ def main():
         file_log.setFormatter(log_buffer.formatter)
         logging.basicConfig(level=logging.INFO, handlers=[logging.StreamHandler(), log_buffer, file_log])
         service = BotService(config)
-        device = DeviceLogin()
         stop = threading.Event()
-        maintenance = None
+        maintenance = device = None
         try:
             store = Settings(config, vault_key)
+            legacy_home = Path(os.environ.get("CODEX_HOME", "/codex"))
+            device = DeviceLogin(CodexConnections(config.with_suffix(".codex.sqlite3"), store.vault, legacy_home))
             hosts = os.environ.get("MAILBOT_TRUSTED_HOSTS", "localhost,127.0.0.1,translate.soultreelee.com").split(",")
             app, maintain = create_app(store, service, device, log_buffer, password=password,
                                        session_key=secrets.token_bytes(32), hosts=hosts,
@@ -434,7 +482,8 @@ def main():
             stop.set()
             if maintenance:
                 maintenance.join()
-            device.close()
+            if device:
+                device.close()
             service.close()
 
 

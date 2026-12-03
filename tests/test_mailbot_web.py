@@ -1,6 +1,7 @@
 import re
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -12,7 +13,7 @@ try:
     from mailbot_imap import ImapLoginError
     from mailbot_service import BotService, service_lock
     from mailbot_web import LogBuffer, create_app
-    from mailbot_web_codex import DeviceLogin
+    from mailbot_web_codex import CodexConnections, DeviceLogin
     from mailbot_web_settings import Settings
 except ImportError as error:
     if error.name not in {"fcntl", "cryptography", "flask", "waitress"}:
@@ -32,7 +33,11 @@ class WebTest(unittest.TestCase):
         self.addCleanup(service.close)
         self.service = service
         self.password = "an-ephemeral-test-password"
-        application, _ = create_app(self.store, service, DeviceLogin(), LogBuffer(), password=self.password,
+        self.legacy_home = Path(temporary.name) / "legacy"
+        self.legacy_home.mkdir()
+        self.connections = CodexConnections(self.store.path.with_suffix(".codex.sqlite3"), self.store.vault,
+                                            self.legacy_home)
+        application, _ = create_app(self.store, service, DeviceLogin(self.connections), LogBuffer(), password=self.password,
                                     session_key=b"temporary-key", secure=False, hosts=["localhost"])
         application.testing = True
         self.client = application.test_client()
@@ -89,6 +94,65 @@ class WebTest(unittest.TestCase):
         self.assertNotIn(account["password"].encode(), response.data)
         self.assertNotIn(b"remote response", response.data)
         self.assertEqual(self.store.read()["accounts"], [])
+
+    def test_encrypted_web_connection_and_targeted_disconnect(self):
+        csrf = self.signin()
+        legacy = self.legacy_home / "auth.json"
+        legacy.write_bytes(b"legacy-auth")
+        initial = b'{"tokens":{"access_token":"test-web-credential"}}'
+        first = self.connections.add("Web connection", initial)
+        second = self.connections.add("Another web connection", initial)
+        self.assertEqual(self.connections.selected(self.store.read()), "legacy")
+        self.assertNotIn(b"test-web-credential", self.connections.database.read_bytes())
+        with self.connections.environment(first) as environment:
+            home = Path(environment["CODEX_HOME"])
+            self.assertEqual((home / "auth.json").read_bytes(), initial)
+            (home / "auth.json").write_bytes(b'{"tokens":{"access_token":"refreshed-test-web-credential"}}')
+        self.assertFalse(home.exists())
+        with self.connections.environment(first) as environment:
+            self.assertIn(b"refreshed-test-web-credential", (Path(environment["CODEX_HOME"]) / "auth.json").read_bytes())
+        self.assertNotIn(b"refreshed-test-web-credential", self.connections.database.read_bytes())
+        self.assertIn(b"Web connection", self.client.get("/").data)
+        self.assertEqual(self.client.post("/codex/disconnect", data={"csrf": csrf, "connection": first}).status_code, 400)
+        removed = self.client.post("/codex/disconnect", data={"csrf": csrf, "connection": first, "confirm": "1"})
+        self.assertEqual(removed.status_code, 302)
+        self.assertNotIn(first, dict(self.connections.list()))
+        self.assertIn(second, dict(self.connections.list()))
+        self.assertEqual(legacy.read_bytes(), b"legacy-auth")
+
+    def test_device_login_saves_in_web_vault(self):
+        stub = self.store.path.with_name("test-codex")
+        stub.write_text(
+            "#!" + sys.executable + "\n"
+            "import os\n"
+            "from pathlib import Path\n"
+            "home = Path(os.environ['CODEX_HOME'])\n"
+            "home.joinpath('auth.json').write_text("
+            "'{\"tokens\":{\"access_token\":\"temporary-device-credential\"}}')\n"
+        )
+        stub.chmod(0o700)
+        device = DeviceLogin(self.connections)
+        with patch("mailbot.find_codex", return_value=str(stub)):
+            device.start("Device account")
+        deadline = time.monotonic() + 3
+        while device.snapshot()["active"] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertFalse(device.snapshot()["active"])
+        [(connection, label)] = self.connections.list()
+        self.assertEqual(label, "Device account")
+        self.assertFalse((self.legacy_home / "auth.json").exists())
+        self.assertNotIn(b"temporary-device-credential", self.connections.database.read_bytes())
+        with self.connections.environment(connection) as environment:
+            self.assertIn(b"temporary-device-credential", (Path(environment["CODEX_HOME"]) / "auth.json").read_bytes())
+
+    def test_disconnect_active_connection_pauses_worker(self):
+        csrf = self.signin()
+        connection = self.connections.add("Active", b'{"tokens":{"access_token":"temporary"}}')
+        self.store.write({"accounts": [], "codex_connection": connection})
+        response = self.client.post("/codex/disconnect", data={"csrf": csrf, "connection": connection, "confirm": "1"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.store.read()["web_paused"])
+        self.assertEqual(self.store.read()["codex_connection"], "")
 
     def test_data_volume_has_one_worker_owner(self):
         with service_lock(self.store.path):

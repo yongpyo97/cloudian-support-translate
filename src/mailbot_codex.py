@@ -8,6 +8,9 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Callable, ContextManager
 
 
 def chunks(text, size):
@@ -25,6 +28,21 @@ CHATGPT_AUTH = 'forced_login_method="chatgpt"'
 
 def codex_environment():
     return {key: value for key, value in os.environ.items() if key not in {"OPENAI_API_KEY", "CODEX_API_KEY"}}
+
+
+@dataclass(frozen=True)
+class CodexCommand:
+    executable: str
+    environment: Callable[[], ContextManager[dict[str, str]]]
+
+
+@contextmanager
+def codex_session(codex):
+    if isinstance(codex, CodexCommand):
+        with codex.environment() as environment:
+            yield codex.executable, environment
+    else:
+        yield codex, codex_environment()
 
 
 def translate(codex, subject, body, language, *, previous_reply="", model=None, custom_prompt="", body_only=False):
@@ -46,16 +64,15 @@ def translate(codex, subject, body, language, *, previous_reply="", model=None, 
 
 
 def codex_translation(codex, prompt, model, *, schema=None):
-    env = codex_environment()
-    env["PYTHONIOENCODING"] = "utf-8"
     model_args = ["--model", model] if model else []
-    with tempfile.TemporaryDirectory(prefix="mailbot-") as directory:
+    with codex_session(codex) as (executable, env), tempfile.TemporaryDirectory(prefix="mailbot-") as directory:
+        env["PYTHONIOENCODING"] = "utf-8"
         if schema is not None:
             schema_path = Path(directory, "reply-schema.json")
             schema_path.write_text(json.dumps(schema), encoding="utf-8")
             model_args.extend(("--output-schema", str(schema_path)))
         result = subprocess.run(
-            [codex, "--ask-for-approval", "never", "exec", "--sandbox", "read-only",
+            [executable, "--ask-for-approval", "never", "exec", "--sandbox", "read-only",
              "--ignore-user-config", "--ignore-rules", "--ephemeral",
              "--skip-git-repo-check", "-c", "features.shell_tool=false",
              "-c", 'web_search="disabled"', "-c", CHATGPT_AUTH, *model_args, "--json", "-"],
@@ -154,10 +171,10 @@ def read_codex_info(codex, *, include_account=False, include_models=True):
                 continue
         replies.put(None)
 
-    with subprocess.Popen(
-        [codex, "app-server", "--stdio", "-c", CHATGPT_AUTH],
+    with codex_session(codex) as (executable, env), subprocess.Popen(
+        [executable, "app-server", "--stdio", "-c", CHATGPT_AUTH],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        text=True, encoding="utf-8", env=codex_environment(),
+        text=True, encoding="utf-8", env=env,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     ) as process:
         reader = threading.Thread(target=read_replies, args=(process.stdout,), daemon=True)

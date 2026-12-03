@@ -44,3 +44,17 @@ updating, stop the container and back up the state volume, Codex volume, and sec
 into a private location. Record the image tag with its backup. Pull the new tag and verify
 the web console and mail flow. Keep the current and previous known-good Linux releases
 with their backups. Remove older Linux versions from GHCR and each server after verification.
+
+## Manage Codex connections
+
+Open **Codex 번역** to register a connection. Give it a name, request a device
+code, and approve it on the OpenAI page. Select the connection and receive and
+reply models, then save the translation settings. **모델·사용량 새로고침** reads the
+selected account's model list and quota.
+
+The app encrypts web credentials in `settings.codex.sqlite3` in the state volume.
+Keep that database with the vault key during a move or backup. The container uses
+temporary memory-backed files for the Codex CLI. An existing login in the separate
+`/codex` volume appears as **기존 서버 Codex**. Use **연결 삭제** to remove a specific
+account. Removing the selected account pauses the bot until you select an account
+and resume processing.

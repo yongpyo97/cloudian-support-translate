@@ -27,13 +27,46 @@
   <div id="codex-info" aria-live="polite"></div>
   <form method="post" action="{{ url_for('connect_codex') }}" class="connection">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if device.active %}
+    <button formaction="{{ url_for('cancel_codex') }}">승인 취소</button>
+    {% else %}
+    <label>새 연결 이름<input name="label" maxlength="40" placeholder="웹 Codex"></label>
     <button>Codex 계정 연결</button>
-    <span id="device-state" data-active="{{ 'yes' if device.active else 'no' }}">{{ device.status }}</span>
-    <a id="device-url" href="{{ device.url }}" target="_blank" rel="noopener noreferrer" {% if not device.code %}hidden{% endif %}>ChatGPT에서 연결</a>
+    {% endif %}
+    <span id="device-state" data-active="{{ 'yes' if device.active else 'no' }}" aria-live="polite">{{ device.status }}</span>
+    <a id="device-url" href="{{ device.url }}" target="_blank" rel="noopener noreferrer" {% if not device.code %}hidden{% endif %}>OpenAI에서 승인</a>
     <code id="device-code">{{ device.code }}</code>
   </form>
+  {% if codex_connections %}
+  <ul class="connections">
+    {% for connection, label in codex_connections %}
+    <li>
+      <span>{{ label }}{% if connection == selected_codex %} <small>사용 중</small>{% endif %}</span>
+      <button type="button" data-open-dialog="remove-codex-{{ connection }}">연결 삭제</button>
+      <dialog id="remove-codex-{{ connection }}" aria-labelledby="remove-title-{{ connection }}">
+        <h3 id="remove-title-{{ connection }}">{{ label }} 연결 삭제</h3>
+        {% if connection == 'legacy' %}<p>이 컨테이너의 기존 서버 Codex 로그인을 삭제합니다.</p>
+        {% else %}<p>이 계정의 웹 등록 인증을 삭제합니다.</p>{% endif %}
+        {% if connection == selected_codex %}<p>현재 사용 중인 연결입니다. 봇을 일시정지합니다.</p>{% endif %}
+        <form method="post" action="{{ url_for('disconnect_codex') }}" class="actions">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="connection" value="{{ connection }}">
+          <button type="button" data-close-dialog>취소</button>
+          <button name="confirm" value="1">연결 삭제</button>
+        </form>
+      </dialog>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   <form method="post" action="{{ url_for('settings_action', section='translation') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>사용할 Codex 연결
+      <select id="codex-connection" name="codex_connection">
+        <option value="">선택 안 함</option>
+        {% for connection, label in codex_connections %}<option value="{{ connection }}" {{ 'selected' if selected_codex == connection }}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
     <div class="fields">
       <label>수신 메일 모델<input name="codex_model" list="codex-models" value="{{ settings.get('codex_model') or '' }}" placeholder="Codex 기본 모델"></label>
       <label>회신 메일 모델<input name="reply_codex_model" list="codex-models" value="{{ settings.get('reply_codex_model', reply_model) }}" required></label>
