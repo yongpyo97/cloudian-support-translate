@@ -1,0 +1,33 @@
+services:
+  translate:
+    image: ${MAILBOT_IMAGE:-ghcr.io/yongpyo97/cloudian-support-translate:linux-preview}
+    restart: unless-stopped
+    stop_grace_period: 210s
+    environment:
+      MAILBOT_TRUSTED_HOSTS: ${MAILBOT_TRUSTED_HOSTS:-translate.soultreelee.com,localhost,127.0.0.1}
+      MAILBOT_LOCAL_HTTP: ${MAILBOT_LOCAL_HTTP:-0}
+    ports:
+      - "127.0.0.1:${MAILBOT_PORT:-18084}:8080"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    secrets: [admin_password, vault_key]
+    volumes:
+      - state:/data
+      - codex:/codex
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+secrets:
+  admin_password:
+    file: ./secrets/admin_password
+  vault_key:
+    file: ./secrets/vault_key
+
+volumes:
+  state:
+  codex:

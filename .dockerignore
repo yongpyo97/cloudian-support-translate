@@ -1,0 +1,5 @@
+**
+!requirements-linux.txt
+!src/
+!src/**
+src/**/__pycache__/

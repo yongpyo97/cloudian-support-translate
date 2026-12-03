@@ -80,3 +80,9 @@ SMTP를 설정하면 Telegram에서 회신 초안을 확인한 뒤 이메일로 
 ## 소스에서 빌드하기
 
 자세한 절차는 [빌드 안내서](BUILD.md)를 참고하세요.
+
+## Linux Docker
+
+관리 화면, GHCR 이미지, Windows 이전 절차는 [Linux 배포 안내](docs/linux-docker.md)를
+참고하세요. [Windows 기능 대응표](docs/windows-web-migration.md)에서 웹 전환 시
+확인할 기능을 볼 수 있습니다.

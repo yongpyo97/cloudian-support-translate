@@ -14,3 +14,5 @@ __pycache__/
 settings*.json
 !settings.example.json
 *.local.json
+
+/secrets/
