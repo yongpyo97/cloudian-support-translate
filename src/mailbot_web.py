@@ -13,6 +13,7 @@ import time
 from collections import deque
 from contextlib import closing
 from datetime import datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from urllib.error import URLError
 from zoneinfo import ZoneInfo
@@ -34,10 +35,14 @@ SEOUL = ZoneInfo("Asia/Seoul")
 
 
 class LogBuffer(logging.Handler):
-    def __init__(self):
+    def __init__(self, path=None):
         super().__init__()
         self.lines = deque(maxlen=200)
         self.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        if path and path.is_file():
+            with path.open(encoding="utf-8", errors="replace") as file:
+                for line in file:
+                    self.lines.appendleft(line.rstrip())
 
     def emit(self, record):
         self.lines.appendleft(self.format(record))
@@ -279,8 +284,10 @@ def create_app(settings_store, service, device_login, logs, *, password, session
             if request.method == "POST":
                 if not applied or request.form.get("account_identity") != identity(account):
                     raise ValueError("현재 연결과 메일 계정을 확인하세요.")
-                uid, validity = int(request.form["uid"]), int(request.form["validity"])
-                if uid < 1 or validity < 1 or settings.get("web_paused"):
+                uid = int(request.form["uid"])
+                raw_validity = request.form.get("validity")
+                validity = int(raw_validity) if raw_validity else None
+                if not 1 <= uid <= 4294967295 or (validity is not None and validity < 1) or settings.get("web_paused"):
                     raise ValueError("메일 UID와 봇 실행 상태를 확인하세요.")
                 key = mailbot.mailbox_key(settings | account)
                 with closing(mailbot.open_state(config)) as database, database:
@@ -372,14 +379,17 @@ def create_app(settings_store, service, device_login, logs, *, password, session
 def main():
     os.umask(0o077)
     config = Path(os.environ.get("MAILBOT_SETTINGS", "/data/settings.json"))
-    log_buffer = LogBuffer()
-    logging.basicConfig(level=logging.INFO, handlers=[logging.StreamHandler(), log_buffer])
     password = Path(os.environ.get("MAILBOT_ADMIN_PASSWORD_FILE", "/run/secrets/admin_password")).read_text().strip()
     vault_key = Path(os.environ.get("MAILBOT_VAULT_KEY_FILE", "/run/secrets/vault_key")).read_bytes().strip()
     if len(password) < 16:
         raise SystemExit("관리자 비밀번호는 16자 이상이어야 합니다.")
     config.parent.mkdir(parents=True, exist_ok=True)
     with service_lock(config):
+        log_path = config.with_suffix(".log")
+        log_buffer = LogBuffer(log_path)
+        file_log = RotatingFileHandler(log_path, maxBytes=2_000_000, backupCount=2, encoding="utf-8")
+        file_log.setFormatter(log_buffer.formatter)
+        logging.basicConfig(level=logging.INFO, handlers=[logging.StreamHandler(), log_buffer, file_log])
         service = BotService(config)
         device = DeviceLogin()
         stop = threading.Event()

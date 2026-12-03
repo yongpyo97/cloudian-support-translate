@@ -51,8 +51,11 @@ function quotaLine(limit) {
     .map((window) => {
       const minutes = window.windowDurationMins;
       const reset = window.resetsAt ? new Date(window.resetsAt * 1000).toLocaleString("ko-KR") : "";
-      return [minutes ? minutes + "분" : "", "사용 " + window.usedPercent + "%", reset].filter(Boolean).join(" · ");
+      return [minutes ? minutes + "분" : "", (100 - window.usedPercent) + "% 남음", reset].filter(Boolean).join(" · ");
     });
+  const credits = limit.credits;
+  if (credits?.unlimited) windows.push("크레딧 무제한");
+  else if (credits?.balance != null) windows.push("크레딧 " + credits.balance);
   return windows.join(" / ");
 }
 

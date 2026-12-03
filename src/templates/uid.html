@@ -14,6 +14,14 @@
       {% if applied %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ uid }}"><input type="hidden" name="validity" value="{{ validity }}"><input type="hidden" name="account_identity" value="{{ identity(account) }}"><button>재번역</button></form>{% endif %}
     </td></tr>{% else %}<tr><td colspan="4">표시할 메일이 없습니다.</td></tr>{% endfor %}</tbody>
   </table></div>
+  {% if applied %}
+  <form method="post" class="actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="account_identity" value="{{ identity(account) }}">
+    <label>UID 직접 입력<input type="number" name="uid" min="1" max="4294967295" required></label>
+    <button>재번역</button>
+  </form>
+  {% endif %}
   {% if next_page %}<a class="button" href="{{ url_for('uid_directory', index=index, source=source, before=next_page, q=query) }}">이전 메일</a>{% endif %}
 </section>
 {% endblock %}
