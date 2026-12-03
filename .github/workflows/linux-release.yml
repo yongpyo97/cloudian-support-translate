@@ -88,40 +88,27 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       packages: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          fetch-depth: 0
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
-      - name: Publish the verified image and source tags
+      - name: Publish verified GHCR image tags
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for release in current previous; do
             if [[ "$release" == current ]]; then
-              tag="$CURRENT_VERSION"; digest="$CURRENT_DIGEST"; revision="$CURRENT_REF"
+              tag="$CURRENT_VERSION"; digest="$CURRENT_DIGEST"
             else
-              tag="$PREVIOUS_VERSION"; digest="$PREVIOUS_DIGEST"; revision="$PREVIOUS_REF"
-            fi
-            if git show-ref --verify --quiet "refs/tags/$tag"; then
-              test "$(git rev-parse "$tag^{commit}")" = "$revision"
-            else
-              git tag "$tag" "$revision"
-              git push origin "refs/tags/$tag"
+              tag="$PREVIOUS_VERSION"; digest="$PREVIOUS_DIGEST"
             fi
             if ! docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
               docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$digest"
             fi
             cmp <(docker buildx imagetools inspect --raw "$IMAGE:$tag") \
                 <(docker buildx imagetools inspect --raw "$IMAGE@$digest")
-            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
-                --title "Cloudian Support Translate $tag" \
-                --notes "Docker image: \`$IMAGE:$tag\`. Verified fresh Docker Compose installs on Linux ARM64 and AMD64. OCI digest: \`$digest\`."
-            fi
           done
           docker buildx imagetools create --tag "$IMAGE:linux-preview" "$IMAGE@$CURRENT_DIGEST"
           cmp <(docker buildx imagetools inspect --raw "$IMAGE:linux-preview") \
