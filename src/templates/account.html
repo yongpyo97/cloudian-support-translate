@@ -2,6 +2,7 @@
 {% block main %}
 <section>
   <h1>{{ '메일 계정 수정' if account else '메일 계정 추가' }}</h1>
+  {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
   <form method="post">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="account_identity" value="{{ revision|default(identity(account)) }}">

@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 try:
     from cryptography.fernet import Fernet
+    from mailbot_imap import ImapLoginError
     from mailbot_service import BotService, service_lock
     from mailbot_web import LogBuffer, create_app
     from mailbot_web_codex import DeviceLogin
@@ -76,6 +77,18 @@ class WebTest(unittest.TestCase):
             self.assertEqual(self.client.post("/settings/telegram", data=telegram).status_code, 302)
         self.assertEqual(self.store.token(self.store.read()), token)
         self.assertNotIn(token.encode(), self.client.get("/").data)
+
+    def test_imap_rejection_renders_account_form_without_saving_password(self):
+        csrf = self.signin()
+        account = {"csrf": csrf, "action": "save", "imap_user": "test@example.com", "imap_host": "imap.example.com",
+                   "imap_port": "993", "mailbox": "INBOX", "password": "unsaved-imap-password"}
+        with patch("mailbot.verify_imap_account", side_effect=ImapLoginError("remote response")):
+            response = self.client.post("/accounts/0", data=account)
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("IMAP 로그인을 거부했습니다".encode(), response.data)
+        self.assertNotIn(account["password"].encode(), response.data)
+        self.assertNotIn(b"remote response", response.data)
+        self.assertEqual(self.store.read()["accounts"], [])
 
     def test_data_volume_has_one_worker_owner(self):
         with service_lock(self.store.path):

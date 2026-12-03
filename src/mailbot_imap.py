@@ -35,6 +35,10 @@ def mailbox_number(connection, name):
     return int(values[-1])
 
 
+class ImapLoginError(imaplib.IMAP4.error):
+    pass
+
+
 def verify_imap_account(account, password):
     if not password:
         raise ValueError("IMAP 비밀번호를 입력하세요.")
@@ -43,7 +47,12 @@ def verify_imap_account(account, password):
         account["imap_host"], account["imap_port"],
         ssl_context=ssl.create_default_context(), timeout=30,
     ) as connection:
-        connection.login(account["imap_user"], password)
+        try:
+            connection.login(account["imap_user"], password)
+        except imaplib.IMAP4.abort:
+            raise
+        except imaplib.IMAP4.error as error:
+            raise ImapLoginError(*error.args) from error
         mailbox = account["mailbox"].replace("\\", "\\\\").replace('"', '\\"')
         checked(connection.select(f'"{mailbox}"', readonly=True), "받은편지함 열기")
 

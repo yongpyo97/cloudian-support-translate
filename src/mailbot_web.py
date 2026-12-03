@@ -1,6 +1,7 @@
 """Authenticated administration for the Linux Docker service."""
 
 import hmac
+import imaplib
 import logging
 import os
 import re
@@ -25,6 +26,7 @@ import mailbot
 import mailbot_reply
 from mailbot_codex import codex_environment
 from mailbot_gui_worker import NETWORK_ERRORS, account_key
+from mailbot_imap import ImapLoginError
 from mailbot_service import BotService, service_lock
 from mailbot_web_codex import DeviceLogin
 from mailbot_web_settings import Settings, account_from_form, check_telegram, runtime_settings, telegram_from_form
@@ -255,9 +257,25 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 password = new_password or settings_store.password(account)
                 if any(account_key(account) == account_key(item) for i, item in enumerate(accounts) if i != index):
                     raise ValueError("이미 등록된 메일함입니다.")
-                mailbot.verify_imap_account(account, password)
-                if account.get("smtp_host"):
-                    mailbot_reply.verify_smtp(account, password)
+                try:
+                    mailbot.verify_imap_account(account, password)
+                except ImapLoginError:
+                    message = "메일 서버가 IMAP 로그인을 거부했습니다. 이 이메일 계정의 비밀번호를 확인하세요."
+                except (imaplib.IMAP4.abort, OSError):
+                    message = "IMAP 서버에 연결하지 못했습니다. 서버 주소와 TLS 포트를 확인하세요."
+                except (imaplib.IMAP4.error, RuntimeError):
+                    message = "IMAP 로그인 후 메일함을 열 수 없습니다. 메일함 이름과 접근 권한을 확인하세요."
+                else:
+                    message = None
+                    if account.get("smtp_host"):
+                        try:
+                            mailbot_reply.verify_smtp(account, password)
+                        except RuntimeError:
+                            message = "IMAP 연결은 정상입니다. SMTP 서버 주소, TLS 포트, 발송 권한을 확인하세요."
+                if message:
+                    logging.warning("이메일 계정 검증 실패: %s", message)
+                    return render_template("account.html", account=account, index=index, settings=settings,
+                                           revision=identity(previous), error=message), 422
                 if action == "test":
                     flash("메일 서버 연결을 확인했습니다.")
                     return render_template("account.html", account=account, index=index, settings=settings,
