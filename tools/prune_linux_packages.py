@@ -7,6 +7,7 @@ import subprocess
 
 
 DIGEST = re.compile(r"^sha256:[a-f0-9]{64}$")
+RELEASE_TAG = re.compile(r"^linux-v([0-9]+(?:\.[0-9]+){2,3})$")
 REGISTRY = "ghcr.io/yongpyo97/cloudian-support-translate"
 PACKAGE_VERSIONS = "/users/yongpyo97/packages/container/cloudian-support-translate/versions"
 
@@ -20,6 +21,16 @@ def gh_versions():
 
 def tags(version):
     return set(version.get("metadata", {}).get("container", {}).get("tags", []))
+
+
+def release_number(tag):
+    match = RELEASE_TAG.fullmatch(tag)
+    return tuple(map(int, match[1].split("."))) if match else ()
+
+
+def retired_tag(tag, previous):
+    version = release_number(tag)
+    return bool(version) and version < previous
 
 
 def protect_manifests(roots, inspect):
@@ -54,9 +65,12 @@ def prune():
     versions = gh_versions()
     versions_by_tag = {tag: version["name"] for version in versions for tag in tags(version)}
     assert all(versions_by_tag.get(tag) == digest for tag, digest in expected.items()), "Release tag verification failed."
-    roots = set(versions_by_tag.values())
+    previous = release_number(os.environ["PREVIOUS_VERSION"])
+    assert previous and release_number(os.environ["CURRENT_VERSION"]) > previous
+    roots = {digest for tag, digest in versions_by_tag.items() if not retired_tag(tag, previous)}
     protected = protect_manifests(roots, inspect)
-    candidates = [version for version in versions if not tags(version) and version["name"] not in protected]
+    candidates = [version for version in versions if version["name"] not in protected
+                  and all(retired_tag(tag, previous) for tag in tags(version))]
     assert all(DIGEST.fullmatch(version["name"]) and type(version["id"]) is int for version in candidates)
     # Check a fresh listing before deletion to catch newly tagged versions.
     latest = gh_versions()
@@ -66,7 +80,7 @@ def prune():
     for version in candidates:
         if latest_versions.get(version["id"]) != version["name"]:
             continue
-        print("Removing unreferenced registry digest", version["name"], flush=True)
+        print("Removing superseded registry digest", version["name"], flush=True)
         subprocess.run(["gh", "api", "--method", "DELETE",
                         PACKAGE_VERSIONS + "/" + str(version["id"])], check=True)
     result = gh_versions()
