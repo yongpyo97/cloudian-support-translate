@@ -42,3 +42,71 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "$image:$tag" --push .
+
+  verify-published:
+    name: Clean Compose install (${{ matrix.arch }})
+    needs: publish
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Configure an empty deployment
+        run: |
+          install -d -m 0700 "$RUNNER_TEMP/cloudian-compose/secrets"
+          cp compose.yaml "$RUNNER_TEMP/cloudian-compose/"
+          cd "$RUNNER_TEMP/cloudian-compose"
+          umask 077
+          openssl rand -base64 32 > secrets/admin_password
+          openssl rand -base64 32 | tr '+/' '-_' > secrets/vault_key
+          sudo chown 10001:10001 secrets/admin_password secrets/vault_key
+          tag=linux-preview
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          printf 'MAILBOT_IMAGE=ghcr.io/%s:%s\nMAILBOT_LOCAL_HTTP=1\nMAILBOT_PORT=18484\n' \
+            "${GITHUB_REPOSITORY,,}" "$tag" > .env
+      - name: Pull and verify the Compose install
+        working-directory: ${{ runner.temp }}/cloudian-compose
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          docker compose pull
+          docker compose up --detach --wait --wait-timeout 90
+          container="$(docker compose ps --quiet translate)"
+          image="$(docker inspect --format '{{.Image}}' "$container")"
+          test "$(docker image inspect --format '{{.Architecture}}' "$image")" = "$EXPECTED_ARCH"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$GITHUB_SHA"
+          test "$(curl --fail --silent --show-error http://127.0.0.1:18484/healthz)" = ok
+          docker compose exec -T translate codex --version
+          sudo python3 - <<'PY'
+          from http.cookiejar import CookieJar
+          from pathlib import Path
+          import re
+          from urllib.parse import urlencode
+          from urllib.request import HTTPCookieProcessor, build_opener
+
+          base = "http://127.0.0.1:18484"
+          browser = build_opener(HTTPCookieProcessor(CookieJar()))
+          with browser.open(base + "/login", timeout=10) as response:
+              page = response.read().decode()
+          csrf = re.search(r'name="csrf" value="([^"]+)', page)[1]
+          password = Path("secrets/admin_password").read_text().strip()
+          body = urlencode({"password": password, "csrf": csrf}).encode()
+          with browser.open(base + "/login", body, timeout=10) as response:
+              assert response.url == base + "/"
+              page = response.read().decode()
+              assert "메일 번역 관리" in page and "설정 필요" in page
+          print("Fresh deployment health and administrator login verified.")
+          PY
+      - name: Remove the isolated deployment
+        if: always()
+        working-directory: ${{ runner.temp }}/cloudian-compose
+        run: docker compose down --volumes
