@@ -58,3 +58,12 @@ temporary memory-backed files for the Codex CLI. An existing login in the separa
 `/codex` volume appears as **기존 서버 Codex**. Use **연결 삭제** to remove a specific
 account. Removing the selected account pauses the bot until you select an account
 and resume processing.
+
+## Use Cloudflare Access for administrator login
+
+Set `MAILBOT_AUTH_MODE=cloudflare` on a deployment with a Cloudflare Access
+application. Set `MAILBOT_CF_ACCESS_TEAM` to the team's subdomain and
+`MAILBOT_CF_ACCESS_AUD` to this application's audience ID. Keep HTTPS cookies
+enabled. On each request, the app verifies the Access token signature, issuer,
+audience, and expiry. The separate administrator login screen is skipped.
+Deployments default to the built-in administrator password.

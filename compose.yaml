@@ -4,6 +4,9 @@ services:
     restart: unless-stopped
     stop_grace_period: 210s
     environment:
+      MAILBOT_AUTH_MODE: ${MAILBOT_AUTH_MODE:-password}
+      MAILBOT_CF_ACCESS_TEAM: ${MAILBOT_CF_ACCESS_TEAM:-}
+      MAILBOT_CF_ACCESS_AUD: ${MAILBOT_CF_ACCESS_AUD:-}
       MAILBOT_TRUSTED_HOSTS: ${MAILBOT_TRUSTED_HOSTS:-translate.soultreelee.com,localhost,127.0.0.1}
       MAILBOT_LOCAL_HTTP: ${MAILBOT_LOCAL_HTTP:-0}
     ports:

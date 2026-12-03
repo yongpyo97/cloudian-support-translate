@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.error import URLError
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from waitress import create_server
 
 import mailbot
@@ -28,6 +28,7 @@ from mailbot_codex import codex_session
 from mailbot_gui_worker import NETWORK_ERRORS, account_key
 from mailbot_imap import ImapLoginError
 from mailbot_service import BotService, service_lock
+from mailbot_web_access import CloudflareAccess
 from mailbot_web_codex import CodexConnections, DeviceLogin
 from mailbot_web_settings import Settings, account_from_form, check_telegram, runtime_settings, telegram_from_form
 
@@ -59,10 +60,11 @@ def codex_ready(codex):
         return result.returncode == 0
 
 
-def create_app(settings_store, service, device_login, logs, *, password, session_key, secure=True, hosts=None):
+def create_app(settings_store, service, device_login, logs, *, password, session_key, secure=True, hosts=None,
+               access=None):
     app = Flask(__name__)
     app.config.update(SECRET_KEY=session_key, SESSION_COOKIE_SECURE=secure, SESSION_COOKIE_SAMESITE="Strict",
-                      MAX_CONTENT_LENGTH=192 * 1024, TRUSTED_HOSTS=hosts)
+                      MAX_CONTENT_LENGTH=192 * 1024, TRUSTED_HOSTS=hosts, ACCESS_LOGIN=access is not None)
     changes = threading.RLock()
     config = settings_store.path
     connections = device_login.connections
@@ -100,8 +102,20 @@ def create_app(settings_store, service, device_login, logs, *, password, session
 
     @app.before_request
     def authorize():
-        if request.endpoint not in {"login", "static", "health"} and not session.get("admin"):
-            return redirect(url_for("login"))
+        if request.endpoint in {"static", "health"}:
+            return
+        if access is not None:
+            subject = access.identity(request.headers.get("Cf-Access-Jwt-Assertion"))
+            if subject is None:
+                abort(403)
+            if session.get("access_subject") != subject:
+                session.clear()
+                session["access_subject"] = subject
+            g.admin = True
+        else:
+            g.admin = bool(session.get("admin"))
+            if request.endpoint != "login" and not g.admin:
+                return redirect(url_for("login"))
         if request.method == "POST" and not hmac.compare_digest(
             request.form.get("csrf", "").encode(), session.get("csrf", "").encode() or b"-",
         ):
@@ -125,6 +139,8 @@ def create_app(settings_store, service, device_login, logs, *, password, session
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
+        if access is not None:
+            return redirect(url_for("dashboard"))
         if request.method == "POST":
             if hmac.compare_digest(request.form.get("password", "").encode(), password.encode()):
                 session.clear()
@@ -137,7 +153,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
     @app.post("/logout")
     def logout():
         session.clear()
-        return redirect(url_for("login"))
+        return redirect("/cdn-cgi/access/logout" if access is not None else url_for("login"))
 
     @app.get("/healthz")
     def health():
@@ -444,10 +460,19 @@ def create_app(settings_store, service, device_login, logs, *, password, session
 def main():
     os.umask(0o077)
     config = Path(os.environ.get("MAILBOT_SETTINGS", "/data/settings.json"))
-    password = Path(os.environ.get("MAILBOT_ADMIN_PASSWORD_FILE", "/run/secrets/admin_password")).read_text().strip()
+    mode = os.environ.get("MAILBOT_AUTH_MODE", "password")
+    if mode == "cloudflare":
+        access = CloudflareAccess(os.environ.get("MAILBOT_CF_ACCESS_TEAM", ""),
+                                  os.environ.get("MAILBOT_CF_ACCESS_AUD", ""))
+        password = None
+    elif mode == "password":
+        access = None
+        password = Path(os.environ.get("MAILBOT_ADMIN_PASSWORD_FILE", "/run/secrets/admin_password")).read_text().strip()
+        if len(password) < 16:
+            raise SystemExit("관리자 비밀번호는 16자 이상이어야 합니다.")
+    else:
+        raise SystemExit("MAILBOT_AUTH_MODE는 password 또는 cloudflare입니다.")
     vault_key = Path(os.environ.get("MAILBOT_VAULT_KEY_FILE", "/run/secrets/vault_key")).read_bytes().strip()
-    if len(password) < 16:
-        raise SystemExit("관리자 비밀번호는 16자 이상이어야 합니다.")
     config.parent.mkdir(parents=True, exist_ok=True)
     with service_lock(config):
         log_path = config.with_suffix(".log")
@@ -464,7 +489,7 @@ def main():
             device = DeviceLogin(CodexConnections(config.with_suffix(".codex.sqlite3"), store.vault, legacy_home))
             hosts = os.environ.get("MAILBOT_TRUSTED_HOSTS", "localhost,127.0.0.1,translate.soultreelee.com").split(",")
             app, maintain = create_app(store, service, device, log_buffer, password=password,
-                                       session_key=secrets.token_bytes(32), hosts=hosts,
+                                       session_key=secrets.token_bytes(32), hosts=hosts, access=access,
                                        secure=os.environ.get("MAILBOT_LOCAL_HTTP") != "1")
             maintenance = threading.Thread(target=maintain, args=(stop,), name="mailbot-maintenance")
             maintenance.start()

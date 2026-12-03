@@ -1,4 +1,5 @@
 import re
+from types import SimpleNamespace
 import sys
 import tempfile
 import time
@@ -9,14 +10,17 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 try:
+    import jwt
     from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives.asymmetric import rsa
     from mailbot_imap import ImapLoginError
     from mailbot_service import BotService, service_lock
     from mailbot_web import LogBuffer, create_app
+    from mailbot_web_access import CloudflareAccess
     from mailbot_web_codex import CodexConnections, DeviceLogin
     from mailbot_web_settings import Settings
 except ImportError as error:
-    if error.name not in {"fcntl", "cryptography", "flask", "waitress"}:
+    if error.name not in {"fcntl", "cryptography", "flask", "waitress", "jwt"}:
         raise
     WEB_AVAILABLE = False
 else:
@@ -153,6 +157,40 @@ class WebTest(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(self.store.read()["web_paused"])
         self.assertEqual(self.store.read()["codex_connection"], "")
+
+    def test_access_mode_requires_valid_application_token_and_keeps_csrf(self):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        audience = "2" * 64
+        access = CloudflareAccess("test-tenant", audience)
+        application, _ = create_app(self.store, self.service, DeviceLogin(self.connections), LogBuffer(),
+                                    password=None, session_key=b"access-session", secure=False, access=access)
+        client = application.test_client()
+        now = int(time.time())
+        claims = {"sub": "admin", "email": "admin@example.invalid", "iat": now,
+                  "exp": now + 60, "iss": access.issuer, "aud": [audience]}
+
+        def headers(**overrides):
+            token = jwt.encode(claims | overrides, key, algorithm="RS256", headers={"kid": "test"})
+            return {"Cf-Access-Jwt-Assertion": token}
+
+        with patch.object(access.keys, "get_signing_key_from_jwt", return_value=SimpleNamespace(key=key.public_key())):
+            self.assertEqual(client.get("/healthz").status_code, 200)
+            self.assertEqual(client.get("/").status_code, 403)
+            self.assertEqual(client.get("/", headers={"Cf-Access-Authenticated-User-Email": claims["email"]}).status_code, 403)
+            self.assertEqual(client.get("/", headers=headers(aud=["3"*64])).status_code, 403)
+            self.assertEqual(client.get("/", headers=headers(exp=now-1)).status_code, 403)
+            valid = headers()
+            self.assertEqual(client.get("/login", headers=valid).location, "/")
+            dashboard = client.get("/", headers=valid)
+            self.assertEqual(dashboard.status_code, 200)
+            self.assertNotIn("관리자 비밀번호".encode(), dashboard.data)
+            self.assertEqual(client.get("/").status_code, 403)
+            fields = {"ui_theme": "dark", "company_name": "Support"}
+            self.assertEqual(client.post("/settings/appearance", headers=valid, data=fields).status_code, 403)
+            fields["csrf"] = re.search(rb'name="csrf" value="([^"]+)', dashboard.data)[1].decode()
+            self.assertEqual(client.post("/settings/appearance", headers=valid, data=fields).status_code, 302)
+            other = headers(sub="another-admin")
+            self.assertEqual(client.post("/settings/appearance", headers=other, data=fields).status_code, 403)
 
     def test_data_volume_has_one_worker_owner(self):
         with service_lock(self.store.path):

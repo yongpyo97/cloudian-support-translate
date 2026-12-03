@@ -10,9 +10,9 @@
 <body>
   <header><div class="bar">
     <a class="brand" href="{{ url_for('dashboard') }}">Cloudian Support Translate</a>
-    {% if session.admin %}
+    {% if g.admin %}
     <nav aria-label="관리"><a href="{{ url_for('dashboard', _anchor='accounts') }}">메일 계정</a><a href="{{ url_for('dashboard', _anchor='translation') }}">번역</a><a href="{{ url_for('dashboard', _anchor='telegram') }}">텔레그램</a></nav>
-    <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>로그아웃</button></form>
+    <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Access 로그아웃' if config.ACCESS_LOGIN else '로그아웃' }}</button></form>
     {% endif %}
   </div></header>
   <main>
