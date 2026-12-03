@@ -1,0 +1,130 @@
+name: Publish verified Linux releases
+
+on:
+  push:
+    branches: [linux-docker-migration]
+    paths: ['.github/workflows/linux-release.yml', 'tools/prune_linux_packages.py']
+
+concurrency:
+  group: cloudian-linux-release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/yongpyo97/cloudian-support-translate
+  CURRENT_DIGEST: sha256:465b53f6a929f19c08355060edf8b31bf6b0bf1373b2d8ade27dfb098ff5d74e
+  CURRENT_REF: 24d30fe3561713800b3a54347d3a7d98fd4f4833
+  CURRENT_VERSION: linux-v1.0.12.2
+  PREVIOUS_DIGEST: sha256:56c28aa9366b2fb7060dffd87080178e505b199778b4744c72c64d75e430280f
+  PREVIOUS_REF: 585c82d8fc5a20bb294425725f31ac513726b21d
+  PREVIOUS_VERSION: linux-v1.0.12.1
+
+jobs:
+  verify:
+    name: Compose on ${{ matrix.arch }}
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Test current and rollback images from GHCR
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          test_dir="$RUNNER_TEMP/cloudian-compose"
+          install -d -m 0700 "$test_dir/secrets"
+          cp compose.yaml "$test_dir/"
+          cd "$test_dir"
+          umask 077
+          openssl rand -base64 32 > secrets/admin_password
+          openssl rand -base64 32 | tr '+/' '-_' > secrets/vault_key
+          sudo chown 10001:10001 secrets/admin_password secrets/vault_key
+          cleanup() { docker compose down --volumes; }
+          trap cleanup EXIT
+          for release in current previous; do
+            if [[ "$release" == current ]]; then digest="$CURRENT_DIGEST"; revision="$CURRENT_REF"
+            else digest="$PREVIOUS_DIGEST"; revision="$PREVIOUS_REF"; fi
+            printf 'MAILBOT_IMAGE=%s@%s\nMAILBOT_LOCAL_HTTP=1\nMAILBOT_PORT=18484\n' "$IMAGE" "$digest" > .env
+            docker compose pull
+            docker compose up --detach --wait --wait-timeout 90
+            container="$(docker compose ps --quiet translate)"
+            image_id="$(docker inspect --format '{{.Image}}' "$container")"
+            test "$(docker image inspect --format '{{.Architecture}}' "$image_id")" = "$EXPECTED_ARCH"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id")" = "$revision"
+            test "$(curl --fail --silent --show-error http://127.0.0.1:18484/healthz)" = ok
+            docker compose exec -T translate codex --version
+            sudo python3 - <<'PY'
+          from http.cookiejar import CookieJar
+          from pathlib import Path
+          import re
+          from urllib.parse import urlencode
+          from urllib.request import HTTPCookieProcessor, build_opener
+
+          url = "http://127.0.0.1:18484"
+          client = build_opener(HTTPCookieProcessor(CookieJar()))
+          with client.open(url + "/login", timeout=10) as response:
+              page = response.read().decode()
+          csrf = re.search(r'name="csrf" value="([^"]+)', page)[1]
+          password = Path("secrets/admin_password").read_text().strip()
+          with client.open(url + "/login", urlencode({"password": password, "csrf": csrf}).encode(), timeout=10) as response:
+              assert response.url == url + "/"
+              page = response.read().decode()
+              assert "메일 번역 관리" in page and "설정 필요" in page
+          print("Fresh Compose install and login verified.")
+          PY
+            docker compose down --volumes
+          done
+          trap - EXIT
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - name: Publish the verified image and source tags
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for release in current previous; do
+            if [[ "$release" == current ]]; then
+              tag="$CURRENT_VERSION"; digest="$CURRENT_DIGEST"; revision="$CURRENT_REF"
+            else
+              tag="$PREVIOUS_VERSION"; digest="$PREVIOUS_DIGEST"; revision="$PREVIOUS_REF"
+            fi
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              test "$(git rev-parse "$tag^{commit}")" = "$revision"
+            else
+              git tag "$tag" "$revision"
+              git push origin "refs/tags/$tag"
+            fi
+            if ! docker buildx imagetools inspect "$IMAGE:$tag" >/dev/null 2>&1; then
+              docker buildx imagetools create --tag "$IMAGE:$tag" "$IMAGE@$digest"
+            fi
+            cmp <(docker buildx imagetools inspect --raw "$IMAGE:$tag") \
+                <(docker buildx imagetools inspect --raw "$IMAGE@$digest")
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+                --title "Cloudian Support Translate $tag" \
+                --notes "Docker image: \`$IMAGE:$tag\`. Verified fresh Docker Compose installs on Linux ARM64 and AMD64. OCI digest: \`$digest\`."
+            fi
+          done
+          docker buildx imagetools create --tag "$IMAGE:linux-preview" "$IMAGE@$CURRENT_DIGEST"
+          cmp <(docker buildx imagetools inspect --raw "$IMAGE:linux-preview") \
+              <(docker buildx imagetools inspect --raw "$IMAGE@$CURRENT_DIGEST")
+      - name: Remove superseded Cloudian previews
+        run: python3 tools/prune_linux_packages.py
