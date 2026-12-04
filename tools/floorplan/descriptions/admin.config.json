@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/mailbot_web_codex.py": {
+      "name": "ChatGPT 계정 보관",
+      "description": "로그인 정보를 암호화해 보관하고 기기 승인과 연결 해제를 처리합니다."
+    },
+    "src/mailbot_web_settings.py": {
+      "name": "웹 설정 저장",
+      "description": "메일과 텔레그램 설정을 검증하고 민감한 연결 정보를 암호화합니다."
+    }
+  }
+}

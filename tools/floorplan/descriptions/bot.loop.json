@@ -1,0 +1,8 @@
+{
+  "files": {
+    "src/mailbot_gui_worker.py": {
+      "name": "주기적인 메일 작업",
+      "description": "메일 확인, 텔레그램 수신, 회신 처리를 나누어 실행합니다."
+    }
+  }
+}

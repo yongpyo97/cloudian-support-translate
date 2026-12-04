@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/mailbot_settings.py": {
+      "name": "공통 설정 검증",
+      "description": "메일 계정과 번역 옵션을 검증하고 설정 파일을 교체합니다."
+    },
+    "src/mailbot_state.py": {
+      "name": "메일 처리 기록",
+      "description": "처리한 메일과 메일 번호 목록, 다시 번역할 작업을 보관합니다."
+    }
+  }
+}

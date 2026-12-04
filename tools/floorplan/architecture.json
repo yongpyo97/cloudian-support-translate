@@ -1,0 +1,368 @@
+{
+  "project": {
+    "name": "Cloudian Support Translate",
+    "summary": "지원 메일을 번역해 텔레그램으로 보내고, 승인된 초안을 회신하는 도구입니다.",
+    "entrypoints": [
+      "src/mailbot_web.py",
+      "src/mailbot_gui.py",
+      "Dockerfile"
+    ]
+  },
+  "include": [
+    "code",
+    "config",
+    "docs"
+  ],
+  "nodes": [
+    {
+      "id": "web",
+      "label": "웹 관리 화면",
+      "kind": "ui",
+      "summary": "대시보드에서 봇 상태를 보고 계정과 번역 설정을 관리합니다.",
+      "paths": [
+        "src/templates/**",
+        "src/static/**"
+      ]
+    },
+    {
+      "id": "web.pages",
+      "label": "화면과 양식",
+      "kind": "feature",
+      "summary": "관리자가 보는 페이지와 입력 양식을 표시합니다.",
+      "paths": [
+        "src/templates/**"
+      ],
+      "parent": "web"
+    },
+    {
+      "id": "web.controls",
+      "label": "화면 조작",
+      "kind": "library",
+      "summary": "메뉴 이동, 상태 갱신, 모델 선택을 처리합니다.",
+      "paths": [
+        "src/static/**"
+      ],
+      "parent": "web"
+    },
+    {
+      "id": "admin",
+      "label": "웹 관리 서버",
+      "kind": "service",
+      "summary": "관리자 요청을 확인하고 설정과 상태를 화면에 연결합니다.",
+      "paths": [
+        "src/mailbot_web*.py",
+        "src/mailbot_service.py"
+      ]
+    },
+    {
+      "id": "admin.access",
+      "label": "로그인 확인",
+      "kind": "feature",
+      "summary": "Cloudflare Access 토큰을 검증합니다.",
+      "paths": [
+        "src/mailbot_web_access.py"
+      ],
+      "parent": "admin"
+    },
+    {
+      "id": "admin.config",
+      "label": "계정과 설정",
+      "kind": "feature",
+      "summary": "메일·텔레그램 설정을 검증하고 연결 정보를 보호합니다.",
+      "paths": [
+        "src/mailbot_web_settings.py",
+        "src/mailbot_web_codex.py"
+      ],
+      "parent": "admin"
+    },
+    {
+      "id": "bot",
+      "label": "메일 번역봇",
+      "kind": "worker",
+      "summary": "메일을 확인하고 번역 알림과 회신을 처리합니다.",
+      "paths": [
+        "src/mailbot*.py",
+        "src/mailbot_gui_worker.py"
+      ],
+      "exclude": [
+        "src/mailbot_gui{,_accounts,_codex,_layout,_prompts,_telegram,_theme,_uid}.py",
+        "src/mailbot_web*.py",
+        "src/mailbot_service.py",
+        "src/mailbot_windows.py"
+      ]
+    },
+    {
+      "id": "bot.loop",
+      "label": "백그라운드 작업",
+      "kind": "worker",
+      "summary": "메일 확인, 텔레그램 수신, 회신 작업에 별도 실행 흐름을 둡니다.",
+      "paths": [
+        "src/mailbot_gui_worker.py"
+      ],
+      "parent": "bot"
+    },
+    {
+      "id": "bot.inbox",
+      "label": "메일 확인과 번역",
+      "kind": "feature",
+      "summary": "메일함에서 새 메일을 읽고 본문을 번역합니다.",
+      "paths": [
+        "src/mailbot_polling.py",
+        "src/mailbot_imap.py",
+        "src/mailbot_message.py"
+      ],
+      "parent": "bot"
+    },
+    {
+      "id": "bot.model",
+      "label": "번역 모델 연결",
+      "kind": "feature",
+      "summary": "ChatGPT 계정 또는 설정된 외부 번역 서비스로 번역을 요청합니다.",
+      "paths": [
+        "src/mailbot_codex.py",
+        "src/mailbot_model_api.py"
+      ],
+      "parent": "bot"
+    },
+    {
+      "id": "bot.telegram",
+      "label": "알림과 회신",
+      "kind": "feature",
+      "summary": "번역 알림을 보내고 회신 초안에서 발송을 처리합니다.",
+      "paths": [
+        "src/mailbot_notifications.py",
+        "src/mailbot_telegram.py",
+        "src/mailbot_reply.py"
+      ],
+      "parent": "bot"
+    },
+    {
+      "id": "bot.state",
+      "label": "작업 기록",
+      "kind": "data",
+      "summary": "이미 처리한 메일, 다시 번역할 메일, 회신 상태를 SQLite에 기록합니다.",
+      "paths": [
+        "src/mailbot_state.py",
+        "src/mailbot_settings.py"
+      ],
+      "parent": "bot"
+    },
+    {
+      "id": "windows",
+      "label": "Windows용 화면",
+      "kind": "ui",
+      "summary": "Windows에서 같은 메일 작업을 실행하고 설정하는 별도 화면입니다.",
+      "paths": [
+        "src/mailbot_gui*.py",
+        "src/mailbot_windows.py"
+      ],
+      "exclude": [
+        "src/mailbot_gui_worker.py"
+      ]
+    },
+    {
+      "id": "delivery",
+      "label": "설치와 검증",
+      "kind": "infra",
+      "summary": "Linux 이미지, Windows 배포, 데이터 이전과 검증을 관리합니다.",
+      "paths": [
+        "Dockerfile",
+        "compose.yaml",
+        ".github/**",
+        "tests/**",
+        "tools/**",
+        "Build.ps1",
+        "requirements*.txt",
+        "app-name.txt",
+        "docs/**",
+        "README.md",
+        "BUILD.md"
+      ]
+    },
+    {
+      "id": "mail",
+      "label": "메일 서버",
+      "kind": "external",
+      "summary": "받은 메일을 제공하고 승인된 회신을 접수합니다.",
+      "paths": []
+    },
+    {
+      "id": "model",
+      "label": "번역 서비스",
+      "kind": "external",
+      "summary": "선택한 ChatGPT 계정이나 외부 번역 서비스가 번역과 초안을 만듭니다.",
+      "paths": [],
+      "hosts": [
+        "auth.openai.com"
+      ]
+    },
+    {
+      "id": "telegram",
+      "label": "텔레그램",
+      "kind": "external",
+      "summary": "번역 알림을 표시하고 회신과 발송 확인을 전달합니다.",
+      "paths": [],
+      "hosts": [
+        "api.telegram.org"
+      ]
+    },
+    {
+      "id": "access",
+      "label": "Cloudflare Access",
+      "kind": "external",
+      "summary": "운영 웹사이트의 관리자 로그인을 확인합니다.",
+      "paths": []
+    }
+  ],
+  "edges": [
+    {
+      "to": "admin.access",
+      "kind": "http",
+      "label": "관리자 신원 확인",
+      "from": "access"
+    },
+    {
+      "to": "admin",
+      "kind": "http",
+      "label": "설정과 상태",
+      "from": "web"
+    },
+    {
+      "to": "bot.loop",
+      "kind": "queue",
+      "label": "설정 적용과 재번역",
+      "from": "admin"
+    },
+    {
+      "to": "mail",
+      "kind": "rpc",
+      "label": "IMAP 수신",
+      "from": "bot.inbox"
+    },
+    {
+      "to": "model",
+      "kind": "rpc",
+      "label": "번역·초안 요청",
+      "from": "bot.model"
+    },
+    {
+      "to": "telegram",
+      "kind": "http",
+      "label": "알림·답장",
+      "from": "bot.telegram"
+    },
+    {
+      "to": "mail",
+      "kind": "rpc",
+      "label": "SMTP 회신",
+      "from": "bot.telegram"
+    },
+    {
+      "to": "bot.state",
+      "kind": "data",
+      "label": "처리·발송 기록",
+      "from": "bot.telegram"
+    },
+    {
+      "to": "bot.state",
+      "kind": "data",
+      "label": "메일 번호와 중복 확인",
+      "from": "bot.inbox"
+    }
+  ],
+  "flows": [
+    {
+      "id": "receive",
+      "title": "받은 메일을 번역해 알림 보내기",
+      "steps": [
+        {
+          "node": "mail",
+          "note": "등록된 메일함에 새 메일이 도착합니다."
+        },
+        {
+          "node": "bot.inbox",
+          "note": "봇이 IMAP에서 본문을 읽고 이미 처리한 메일인지 확인합니다."
+        },
+        {
+          "node": "bot.model",
+          "note": "현재 설정의 모델로 본문을 번역합니다."
+        },
+        {
+          "node": "bot.telegram",
+          "note": "번역을 텔레그램에 보내고 처리 결과를 기록합니다."
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "title": "텔레그램에서 회신 보내기",
+      "steps": [
+        {
+          "node": "telegram",
+          "note": "허용된 사용자가 메일 알림에 답장합니다."
+        },
+        {
+          "node": "bot.telegram",
+          "note": "봇이 원본 메일에 맞는 회신 초안을 만들어 보여줍니다."
+        },
+        {
+          "node": "telegram",
+          "note": "초안을 확인한 작성자가 메일 보내기를 누릅니다."
+        },
+        {
+          "node": "mail",
+          "note": "SMTP 서버가 회신을 접수하면 봇이 발송 확인을 표시합니다."
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "번역을 다시 요청하기",
+      "steps": [
+        {
+          "node": "web.pages",
+          "note": "관리자가 메일 조회에서 다시 번역을 누릅니다."
+        },
+        {
+          "node": "admin",
+          "note": "웹 서버가 선택한 메일 번호를 작업 기록에 남깁니다."
+        },
+        {
+          "node": "bot.loop",
+          "note": "봇이 요청을 가져가 해당 메일을 다시 번역합니다."
+        },
+        {
+          "node": "telegram",
+          "note": "새 번역 알림을 확인합니다."
+        }
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "node": "web",
+      "title": "웹에서 설정과 상태 보기",
+      "note": "대시보드에서 봇 상태를 보고 계정과 번역 설정을 관리합니다."
+    },
+    {
+      "node": "bot.loop",
+      "title": "백그라운드 작업",
+      "note": "메일 확인, 텔레그램 수신, 회신 작업에 별도 실행 흐름을 둡니다."
+    },
+    {
+      "node": "bot.state",
+      "title": "처리 상태 기록",
+      "note": "이미 처리한 메일, 다시 번역할 메일, 회신 상태를 SQLite에 기록합니다."
+    },
+    {
+      "node": "telegram",
+      "title": "텔레그램에서 알림과 회신",
+      "note": "번역 알림을 표시하고 회신과 발송 확인을 전달합니다."
+    }
+  ],
+  "ignore": [
+    "tools/floorplan/**",
+    "src/resources/cloudian-floorplan.html.gz",
+    "src/static/floorplan-licenses.txt"
+  ]
+}

@@ -189,10 +189,14 @@ section .u166 { max-width: none; padding: 0; border-radius: 0; }
 .u166 .log b { font-family: system-ui,sans-serif; }
 .u166 .log .unparsed { grid-column: 1 / -1; }
 .u166 .activity-empty { padding-block: 14px; }
+.console main:has(> .floorplan-view:not([hidden])) {
+  max-width: none;
+  padding-inline: clamp(10px, 1.25vw, 20px);
+}
 .floorplan-frame {
   display: block;
   width: 100%;
-  height: max(540px, calc(100dvh - 172px));
+  height: max(540px, calc(100dvh - 152px));
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }

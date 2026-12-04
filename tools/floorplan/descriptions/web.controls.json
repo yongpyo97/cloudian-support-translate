@@ -1,0 +1,40 @@
+{
+  "files": {
+    "src/static/console-layout.css": {
+      "name": "관리 화면 배치",
+      "description": "사이드바, 대시보드, 활동 기록을 화면 폭에 맞춰 배치합니다."
+    },
+    "src/static/console-layout.js": {
+      "name": "관리 메뉴 이동",
+      "description": "메뉴 선택, 화면 전환, 활동 필터와 테마 전환을 처리합니다."
+    },
+    "src/static/console.css": {
+      "name": "공통 화면 스타일",
+      "description": "버튼, 입력 필드, 표와 알림의 모양을 정의합니다."
+    },
+    "src/static/console.js": {
+      "name": "웹 화면의 작업",
+      "description": "봇 상태와 사용량을 갱신하고 설정 입력을 돕습니다."
+    },
+    "src/static/lucian-040.css": {
+      "name": "사이드바 스타일",
+      "description": "메뉴의 접기와 펼치기, 선택 표시를 꾸밉니다."
+    },
+    "src/static/lucian-166.css": {
+      "name": "활동 기록 스타일",
+      "description": "로그를 읽기 쉽게 줄과 상태 표시로 배치합니다."
+    },
+    "src/static/lucian-299.css": {
+      "name": "사용량 표시 스타일",
+      "description": "기간별 잔여량 막대와 경고 표시를 꾸밉니다."
+    },
+    "src/static/lucian-tokens.css": {
+      "name": "화면 색과 기본값",
+      "description": "관리 화면의 공통 디자인 값을 정의합니다."
+    },
+    "src/static/operator-guide.css": {
+      "name": "설명서 화면 스타일",
+      "description": "목차, 단계별 안내와 펼치는 질문을 꾸밉니다."
+    }
+  }
+}

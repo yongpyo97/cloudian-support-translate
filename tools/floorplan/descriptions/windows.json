@@ -1,0 +1,40 @@
+{
+  "files": {
+    "src/mailbot_gui_accounts.py": {
+      "name": "Windows 메일 계정 화면",
+      "description": "메일 계정을 입력하고 수신·발송 연결을 검사합니다."
+    },
+    "src/mailbot_gui_codex.py": {
+      "name": "Windows 모델 설정",
+      "description": "Windows에서 ChatGPT 계정과 모델을 확인합니다."
+    },
+    "src/mailbot_gui_layout.py": {
+      "name": "Windows 화면 배치",
+      "description": "Windows 관리 화면의 입력 영역과 메뉴를 배치합니다."
+    },
+    "src/mailbot_gui_prompts.py": {
+      "name": "Windows 번역 지침",
+      "description": "번역과 회신 지침을 Windows 화면에서 편집합니다."
+    },
+    "src/mailbot_gui_telegram.py": {
+      "name": "Windows 텔레그램 설정",
+      "description": "알림 채팅과 회신 허용 사용자를 설정합니다."
+    },
+    "src/mailbot_gui_theme.py": {
+      "name": "Windows 테마",
+      "description": "Windows 화면의 색상과 표시 방식을 정합니다."
+    },
+    "src/mailbot_gui_uid.py": {
+      "name": "Windows 메일 조회",
+      "description": "Windows에서 메일 번호로 검색하거나 다시 번역합니다."
+    },
+    "src/mailbot_gui.py": {
+      "name": "Windows 관리 앱",
+      "description": "Windows 화면을 열고 설정과 봇 작업 상태를 연결합니다."
+    },
+    "src/mailbot_windows.py": {
+      "name": "Windows 시스템 연동",
+      "description": "Windows에 맞게 로그인 정보 보호와 앱 실행을 지원합니다."
+    }
+  }
+}

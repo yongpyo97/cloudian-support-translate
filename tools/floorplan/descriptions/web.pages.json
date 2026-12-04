@@ -1,0 +1,56 @@
+{
+  "files": {
+    "src/templates/account.html": {
+      "name": "메일 계정 입력",
+      "description": "메일 계정을 추가하거나 수정하는 양식입니다."
+    },
+    "src/templates/base.html": {
+      "name": "웹 화면 틀",
+      "description": "헤더와 메뉴, 공통 스타일과 안내 메시지를 배치합니다."
+    },
+    "src/templates/chats.html": {
+      "name": "텔레그램 채팅 목록",
+      "description": "봇이 확인한 채팅을 표시합니다."
+    },
+    "src/templates/dashboard.html": {
+      "name": "첫 화면과 관리 탭",
+      "description": "봇 상태, 계정 목록과 번역 설정 화면을 구성합니다."
+    },
+    "src/templates/error.html": {
+      "name": "요청 오류 화면",
+      "description": "웹 요청을 처리하지 못한 이유를 표시합니다."
+    },
+    "src/templates/login.html": {
+      "name": "관리자 비밀번호 화면",
+      "description": "자체 비밀번호를 사용하는 배포에서 로그인 양식을 보여줍니다."
+    },
+    "src/templates/lucian/activity.html": {
+      "name": "활동 기록 화면",
+      "description": "최근 로그와 전체 활동에서 사용할 행을 표시합니다."
+    },
+    "src/templates/lucian/rail.html": {
+      "name": "관리 메뉴",
+      "description": "대시보드, 설정, 활동 기록과 설명서로 연결합니다."
+    },
+    "src/templates/lucian/usage.html": {
+      "name": "모델 사용 한도",
+      "description": "모델 연결과 기간별 잔여 한도를 보여줄 영역입니다."
+    },
+    "src/templates/operator_guide.html": {
+      "name": "사용 설명서",
+      "description": "처음 설정하기, 회신, 재번역, 문제 해결을 안내합니다."
+    },
+    "src/templates/uid.html": {
+      "name": "메일 조회 화면",
+      "description": "메일 목록과 번호를 표시하고 다시 번역을 요청합니다."
+    },
+    "src/templates/floorplan.html": {
+      "name": "시스템 지도 페이지",
+      "description": "관리 화면 안에 Floorplan을 표시합니다."
+    },
+    "src/templates/floorplan_panel.html": {
+      "name": "시스템 지도 패널",
+      "description": "원본 지도를 삽입하고 같은 탭에서 여는 링크를 제공합니다."
+    }
+  }
+}

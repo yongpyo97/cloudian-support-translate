@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/mailbot_imap.py": {
+      "name": "메일함 연결",
+      "description": "메일 서버에 연결하고 받은 편지함의 메시지를 찾습니다."
+    },
+    "src/mailbot_message.py": {
+      "name": "메일 내용 정리",
+      "description": "메일 본문과 Cloudian 케이스 정보를 추출하고 인용문을 정리합니다."
+    },
+    "src/mailbot_polling.py": {
+      "name": "새 메일 처리",
+      "description": "새 메일과 다시 번역할 메일을 찾고 번역 알림을 보냅니다."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "files": {
+    "src/mailbot_web_access.py": {
+      "name": "Cloudflare 로그인 확인",
+      "description": "로그인 토큰의 서명과 대상 사이트, 만료 시간을 확인합니다."
+    }
+  }
+}

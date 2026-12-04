@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/mailbot_codex.py": {
+      "name": "ChatGPT 번역 실행",
+      "description": "연결된 ChatGPT 계정으로 모델 목록이나 번역을 요청합니다."
+    },
+    "src/mailbot_model_api.py": {
+      "name": "외부 서비스 번역 실행",
+      "description": "등록된 번역 서비스의 모델을 조회하고 번역을 요청합니다."
+    }
+  }
+}

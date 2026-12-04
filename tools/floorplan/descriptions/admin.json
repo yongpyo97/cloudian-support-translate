@@ -1,0 +1,102 @@
+{
+  "files": {
+    "src/mailbot_service.py": {
+      "name": "봇 상태 연결",
+      "description": "봇에 설정을 전달하고 상태, 최근 오류, 재번역 진행 상황을 모읍니다."
+    },
+    "src/mailbot_web.py": {
+      "name": "웹 관리 요청",
+      "description": "관리자 요청을 확인하고 화면, 설정 저장, 봇 제어를 처리합니다."
+    }
+  },
+  "routes": {
+    "GET /login": {
+      "name": "로그인 화면 열기",
+      "description": "자체 인증에서는 로그인 양식을 표시하고 Access 모드에서는 관리 화면으로 이동합니다."
+    },
+    "POST /login": {
+      "name": "관리자 로그인",
+      "description": "자체 인증에서 비밀번호를 검증하고 관리자 연결을 시작합니다."
+    },
+    "POST /logout": {
+      "name": "로그아웃",
+      "description": "관리자 연결을 종료합니다."
+    },
+    "GET /healthz": {
+      "name": "서비스 상태 확인",
+      "description": "메일 작업 스레드가 동작하는지 확인합니다."
+    },
+    "GET /status": {
+      "name": "봇 상태 읽기",
+      "description": "최근 메일 확인 시간, 오류, 메일함 상태를 반환합니다."
+    },
+    "GET /": {
+      "name": "관리 화면 열기",
+      "description": "대시보드, 계정 목록, 설정, 설명서를 표시합니다."
+    },
+    "POST /settings/<section>": {
+      "name": "설정 적용",
+      "description": "번역과 텔레그램 또는 화면 설정을 저장하거나 확인합니다."
+    },
+    "POST /telegram/discover": {
+      "name": "채팅 찾기",
+      "description": "봇에 연결할 수 있는 채팅 목록을 확인합니다."
+    },
+    "GET /accounts/<int:index>": {
+      "name": "메일 설정 열기",
+      "description": "메일 계정의 추가 또는 수정 양식을 표시합니다."
+    },
+    "POST /accounts/<int:index>": {
+      "name": "메일 설정 적용",
+      "description": "메일 연결을 시험하고 계정을 저장하거나 삭제합니다."
+    },
+    "GET /accounts/<int:index>/uid": {
+      "name": "메일 목록 열기",
+      "description": "메일 목록을 조회하고 현재 페이지에 검색 조건을 적용합니다."
+    },
+    "POST /accounts/<int:index>/uid": {
+      "name": "번역 다시 요청",
+      "description": "선택한 메일을 다시 번역하도록 예약합니다."
+    },
+    "GET /accounts/<int:index>/uid/<int:uid>/status": {
+      "name": "재번역 진행 확인",
+      "description": "선택한 메일의 재번역 진행 상황을 반환합니다."
+    },
+    "GET /codex/device": {
+      "name": "계정 승인 진행 확인",
+      "description": "ChatGPT 연결 코드와 기기 승인 상태를 반환합니다."
+    },
+    "GET /codex": {
+      "name": "모델과 사용량 확인",
+      "description": "선택된 연결의 모델 목록과 제공되는 사용 한도를 확인합니다."
+    },
+    "POST /model-api": {
+      "name": "외부 번역 서비스 등록",
+      "description": "외부 연결을 시험하거나 저장하고, 조건에 맞으면 삭제합니다."
+    },
+    "POST /codex/login": {
+      "name": "ChatGPT 연결 시작",
+      "description": "ChatGPT 기기 승인 요청을 시작합니다."
+    },
+    "POST /codex/cancel": {
+      "name": "ChatGPT 연결 요청 취소",
+      "description": "진행 중인 기기 승인을 중단합니다."
+    },
+    "POST /codex/disconnect": {
+      "name": "ChatGPT 연결 해제",
+      "description": "선택한 계정을 제거하고 사용 중인 계정이면 봇을 일시 정지합니다."
+    },
+    "POST /worker/<action>": {
+      "name": "봇 시작과 일시 정지",
+      "description": "저장된 설정을 확인하고 봇의 동작 상태를 바꿉니다."
+    },
+    "GET /floorplan": {
+      "name": "시스템 지도 열기",
+      "description": "웹 관리 메뉴에서 시스템 지도를 보여줍니다."
+    },
+    "GET /floorplan/document": {
+      "name": "지도 문서 열기",
+      "description": "관리자에게 탐색 가능한 Floorplan HTML을 제공합니다."
+    }
+  }
+}

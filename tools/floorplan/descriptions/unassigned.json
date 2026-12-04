@@ -1,0 +1,8 @@
+{
+  "files": {
+    "app-name.txt": {
+      "name": "앱 이름",
+      "description": "Windows 앱에 표시할 이름을 보관합니다."
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/mailbot_notifications.py": {
+      "name": "번역 알림 만들기",
+      "description": "본문과 번역을 텔레그램 알림으로 꾸미고 길면 첨부를 만듭니다."
+    },
+    "src/mailbot_reply.py": {
+      "name": "회신 초안과 발송",
+      "description": "답장을 받을 원본을 찾고, 초안을 보여준 뒤 승인된 메일을 보냅니다."
+    },
+    "src/mailbot_telegram.py": {
+      "name": "텔레그램 통신",
+      "description": "봇 메시지를 보내고 응답과 전송 오류를 처리합니다."
+    }
+  }
+}
