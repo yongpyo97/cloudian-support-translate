@@ -1,0 +1,31 @@
+<article id="guide-floorplan" class="guide-topic" aria-labelledby="guide-floorplan-title">
+  <h2 id="guide-floorplan-title">시스템 흐름도</h2>
+  <p class="floorplan-intro">메일 서버, 번역 모델, 텔레그램이 어떻게 연결되는지 각 단계에서 확인할 수 있습니다.</p>
+
+  <div class="floorplan-flows">
+    <div>
+      <h3>받은 메일 번역</h3>
+      <ol class="floorplan-track" role="list">
+        <li><details><summary>메일 수신</summary><p>봇이 등록된 메일함을 주기적으로 확인하고 새 메일의 본문을 읽습니다. 처리 기록을 확인해 같은 메일의 중복 알림을 줄입니다.</p></details></li>
+        <li><details><summary>본문 번역</summary><p>봇이 <a href="#translation">번역 모델</a>에서 선택한 서비스에 본문 번역을 요청합니다.</p></details></li>
+        <li><details><summary>텔레그램 알림</summary><p>번역 결과를 설정된 텔레그램 채팅에 보내고 메일 처리 기록을 남깁니다.</p></details></li>
+      </ol>
+    </div>
+    <div>
+      <h3>회신 발송</h3>
+      <ol class="floorplan-track" role="list">
+        <li><details><summary>텔레그램 답장</summary><p>허용된 사용자가 알림에 답장하면 봇이 연결된 원본 메일을 확인합니다.</p></details></li>
+        <li><details><summary>초안 확인</summary><p>봇이 회신 초안을 보여줍니다. 초안 작성자가 수신자와 본문을 확인하고 <strong>메일 보내기</strong>를 누릅니다.</p></details></li>
+        <li><details><summary>메일 서버 접수</summary><p>SMTP 서버가 회신을 접수하면 텔레그램에 <strong>발송 확인</strong>이 표시됩니다.</p></details></li>
+      </ol>
+    </div>
+    <div>
+      <h3>메일 다시 번역</h3>
+      <ol class="floorplan-track" role="list">
+        <li><details><summary>메일 선택</summary><p><a href="#accounts">메일 계정</a>의 메일 조회에서 대상 메일을 선택해 다시 번역을 요청합니다.</p></details></li>
+        <li><details><summary>요청 처리</summary><p>서버가 메일 번호를 작업 기록에 남기고 봇이 해당 메일을 다시 번역합니다.</p></details></li>
+        <li><details><summary>새 알림 확인</summary><p>요청 상태는 메일 조회 화면에서, 다시 번역한 내용은 텔레그램에서 확인합니다.</p></details></li>
+      </ol>
+    </div>
+  </div>
+</article>
