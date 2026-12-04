@@ -19,6 +19,7 @@ from mailbot_codex import CodexCommand, codex_environment
 
 
 LEGACY = "legacy"
+DEFAULT_ACCOUNT_LABEL = "ChatGPT 계정 (Codex)"
 DEVICE_URL = "https://auth.openai.com/codex/device"
 DEVICE_CODE = re.compile(r"\b[A-Z0-9]{4,6}-[A-Z0-9]{4,6}\b")
 ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
@@ -43,9 +44,12 @@ class CodexConnections:
             )""")
 
     def list(self):
-        legacy = [(LEGACY, "기존 서버 Codex")] if (self.legacy_home / "auth.json").is_file() else []
+        legacy = [(LEGACY, "서버에 연결된 ChatGPT 계정")] if (self.legacy_home / "auth.json").is_file() else []
         with closing(sqlite3.connect(self.database)) as db:
-            return legacy + db.execute("SELECT id, label FROM connection ORDER BY rowid").fetchall()
+            saved = db.execute("SELECT id, label FROM connection ORDER BY rowid").fetchall()
+        # Display the current default name for accounts saved by older versions.
+        return legacy + [(connection, DEFAULT_ACCOUNT_LABEL if label == "웹 Codex" else label)
+                         for connection, label in saved]
 
     def selected(self, settings):
         # Existing Linux installations already use the dedicated Codex volume.
@@ -72,17 +76,17 @@ class CodexConnections:
         with self.lock:
             if connection == LEGACY:
                 if not (self.legacy_home / "auth.json").is_file():
-                    raise RuntimeError("기존 서버 Codex 연결이 해제됐습니다.")
+                    raise RuntimeError("서버에 연결된 ChatGPT 계정 연결이 해제됐습니다.")
                 yield codex_environment() | {"CODEX_HOME": str(self.legacy_home)}
                 return
             with closing(sqlite3.connect(self.database)) as db:
                 row = db.execute("SELECT credential FROM connection WHERE id=?", (connection,)).fetchone()
             if row is None:
-                raise RuntimeError("Codex 연결이 삭제됐습니다.")
+                raise RuntimeError("ChatGPT 계정 연결이 해제됐습니다.")
             try:
                 original = self.vault.decrypt(row[0])
             except InvalidToken:
-                raise RuntimeError("저장된 Codex 인증을 열지 못했습니다.") from None
+                raise RuntimeError("저장된 ChatGPT 로그인 정보를 읽지 못했습니다.") from None
             with memory_home() as (home, environment):
                 auth = home / "auth.json"
                 auth.touch(mode=0o600)
@@ -104,12 +108,12 @@ class CodexConnections:
                     return
                 codex = mailbot.find_codex()
                 if not codex:
-                    raise ValueError("Codex CLI를 찾지 못했습니다.")
+                    raise ValueError("서버에서 Codex를 찾지 못했습니다.")
                 result = subprocess.run([codex, "logout"],
                                         env=codex_environment() | {"CODEX_HOME": str(self.legacy_home)},
                                         capture_output=True, timeout=15)
                 if result.returncode or (self.legacy_home / "auth.json").exists():
-                    raise ValueError("기존 서버 Codex를 해제하지 못했습니다.")
+                    raise ValueError("서버에 연결된 ChatGPT 계정를 해제하지 못했습니다.")
             else:
                 with closing(sqlite3.connect(self.database)) as db, db:
                     db.execute("DELETE FROM connection WHERE id=?", (connection,))
@@ -131,17 +135,17 @@ class DeviceLogin:
                 return
             codex = mailbot.find_codex()
             if not codex:
-                raise ValueError("Codex CLI를 찾지 못했습니다.")
+                raise ValueError("서버에서 Codex를 찾지 못했습니다.")
             self.code = ""
             self.cancelled = False
-            self.status = "기기 코드를 요청하는 중입니다."
+            self.status = "ChatGPT 연결에 필요한 인증 코드를 요청하는 중입니다."
             threaded = threading.Thread(target=self.authorize, args=(codex, label), daemon=True)
             # The thread owns the temporary authentication home until it exits.
             self.active = True
             threaded.start()
 
     def authorize(self, codex, label):
-        status = "Codex 연결에 실패했습니다. ChatGPT 설정에서 기기 코드 로그인을 확인하세요."
+        status = "ChatGPT 계정을 연결하지 못했습니다. ChatGPT 설정에서 기기 코드 로그인을 확인하세요."
         try:
             with memory_home() as (home, environment):
                 with self.lock:
@@ -157,7 +161,7 @@ class DeviceLogin:
                 with self.lock:
                     if not self.cancelled and process.returncode == 0:
                         self.connections.add(label, (home / "auth.json").read_bytes())
-                        status = "Codex 연결을 저장했습니다. 사용할 연결을 선택하세요."
+                        status = "ChatGPT 계정을 연결했습니다. 번역 서비스에서 이 계정을 선택할 수 있습니다."
         except (OSError, ValueError, sqlite3.Error) as error:
             logging.warning("Codex 웹 인증 저장 실패 (%s)", type(error).__name__)
         finally:
@@ -165,7 +169,7 @@ class DeviceLogin:
                 self.active = False
                 self.process = None
                 self.code = ""
-                self.status = "Codex 연결을 취소했습니다." if self.cancelled else status
+                self.status = "ChatGPT 계정 연결을 취소했습니다." if self.cancelled else status
 
     def collect(self, process):
         timeout = threading.Timer(15 * 60, process.kill)
@@ -178,7 +182,7 @@ class DeviceLogin:
                         with self.lock:
                             if not self.cancelled:
                                 self.code = match[0]
-                                self.status = "ChatGPT에서 기기 코드를 입력하세요."
+                                self.status = "ChatGPT에서 이 인증 코드를 입력하세요."
             process.wait()
         finally:
             timeout.cancel()

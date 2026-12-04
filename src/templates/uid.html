@@ -2,27 +2,27 @@
 {% block main %}
 <section class="directory">
   <a class="back-link" href="{{ url_for('dashboard', _anchor='accounts') }}">메일 계정 목록</a>
-  <h1>UID 조회·재번역</h1>
+  <h1>메일 조회</h1>
   <p class="muted">{{ account.imap_user }} · {{ account.mailbox }}</p>
   <form method="get" class="actions toolbar">
-    <label>조회할 메일<select name="source"><option value="inbox">받은편지함</option><option value="saved" {{ 'selected' if source == 'saved' }}>저장된 UID</option></select></label>
-    <label>검색<input name="q" value="{{ query }}" placeholder="제목, 케이스 번호, UID"></label><button>조회</button>
+    <label>조회 범위<select name="source"><option value="inbox">받은편지함</option><option value="saved" {{ 'selected' if source == 'saved' }}>저장된 메일 기록</option></select></label>
+    <label>검색<input name="q" value="{{ query }}" placeholder="제목, 케이스 번호, 메일 번호"></label><button>검색</button>
   </form>
-  <p class="muted">검색은 현재 페이지에 표시된 메일에 적용됩니다.</p>
-  {% if job_url %}<p class="notice" id="retranslation-status" data-url="{{ job_url }}" role="status">재번역 상태 확인 중</p>{% endif %}
+  <p class="muted">검색은 현재 페이지의 메일만 대상으로 합니다.</p>
+  {% if job_url %}<p class="notice" id="retranslation-status" data-url="{{ job_url }}" role="status">번역 요청 상태를 확인하는 중입니다.</p>{% endif %}
   <div class="scroll" tabindex="0" role="region" aria-label="메일 조회 결과"><table>
-    <thead><tr><th scope="col">수신 시각(KST)</th><th scope="col">제목</th><th scope="col">UID</th><th scope="col">작업</th></tr></thead>
+    <thead><tr><th scope="col">수신 시각(KST)</th><th scope="col">제목</th><th scope="col">메일 번호 (UID)</th><th scope="col">작업</th></tr></thead>
     <tbody>{% for uid, validity, date, subject in rows %}<tr><td>{{ date }}</td><td>{{ subject }}</td><td>{{ uid }}</td><td class="actions">
-      <button type="button" data-copy="{{ uid }}">복사</button>
-      {% if applied %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ uid }}"><input type="hidden" name="validity" value="{{ validity }}"><input type="hidden" name="account_identity" value="{{ identity(account) }}"><button>재번역</button></form>{% endif %}
+      <button type="button" data-copy="{{ uid }}">번호 복사</button>
+      {% if applied %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ uid }}"><input type="hidden" name="validity" value="{{ validity }}"><input type="hidden" name="account_identity" value="{{ identity(account) }}"><button>다시 번역</button></form>{% endif %}
     </td></tr>{% else %}<tr><td colspan="4">{{ '현재 페이지에 검색 결과가 없습니다.' if query else '표시할 메일이 없습니다.' }}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if applied %}
   <form method="post" class="actions toolbar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="account_identity" value="{{ identity(account) }}">
-    <label>UID 직접 입력<input type="number" name="uid" min="1" max="4294967295" required></label>
-    <button>재번역</button>
+    <label>메일 번호 (UID) 직접 입력<input type="number" name="uid" min="1" max="4294967295" required></label>
+    <button>다시 번역</button>
   </form>
   {% endif %}
   {% if next_page %}<a class="button" href="{{ url_for('uid_directory', index=index, source=source, before=next_page, q=query) }}">이전 메일</a>{% endif %}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block main %}
 <section>
-  <h1>발견한 텔레그램 채팅</h1>
+  <h1>확인된 텔레그램 채팅</h1>
   <p class="muted">채팅 ID를 복사한 뒤 텔레그램 설정에 붙여넣으세요.</p>
   {% for id, name, kind in chats if kind in ('private', 'group', 'supergroup') %}
-  <p class="actions">{{ name }} · {{ id }} <button type="button" data-copy="{{ id }}">Chat ID 복사</button></p>
-  {% else %}<p>개인 또는 그룹 채팅에서 /myid를 보낸 뒤 다시 찾으세요.</p>{% endfor %}
+  <p class="actions">{{ name }} · {{ id }} <button type="button" data-copy="{{ id }}">채팅 ID 복사</button></p>
+  {% else %}<p>개인 또는 그룹 채팅에서 /myid를 보낸 뒤 다시 조회하세요.</p>{% endfor %}
   <a href="{{ url_for('dashboard', _anchor='telegram') }}">텔레그램 설정</a>
 </section>
 {% endblock %}

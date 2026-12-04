@@ -9,16 +9,16 @@
     <input type="hidden" name="account_identity" value="{{ revision|default(identity(account)) }}">
     <div class="fields">
       <label>이메일 주소<input name="imap_user" value="{{ account.imap_user|default('') }}" autocomplete="off" required></label>
-      <label>메일 비밀번호<input name="password" type="password" autocomplete="new-password" placeholder="{{ '공란이면 기존 비밀번호 사용' if account.linux_password else '' }}"></label>
-      <label>IMAP 서버<input name="imap_host" value="{{ account.imap_host|default('') }}" required></label>
-      <label>IMAP TLS 포트<input name="imap_port" type="number" min="1" max="65535" value="{{ account.imap_port|default(993) }}" required></label>
+      <label>메일 비밀번호<input name="password" type="password" autocomplete="new-password" placeholder="{{ '비워 두면 기존 비밀번호 사용' if account.linux_password else '' }}"></label>
+      <label>받는 메일 서버 (IMAP)<input name="imap_host" value="{{ account.imap_host|default('') }}" required></label>
+      <label>받는 메일 포트 (TLS)<input name="imap_port" type="number" min="1" max="65535" value="{{ account.imap_port|default(993) }}" required></label>
       <label>메일함<input name="mailbox" value="{{ account.mailbox|default('INBOX') }}" required></label>
-      <label>SMTP 서버<input name="smtp_host" value="{{ account.smtp_host|default('') }}"></label>
-      <label>SMTP TLS 포트<input name="smtp_port" type="number" min="1" max="65535" value="{{ account.smtp_port|default(465) }}"></label>
+      <label>보내는 메일 서버 (SMTP)<input name="smtp_host" value="{{ account.smtp_host|default('') }}"></label>
+      <label>보내는 메일 포트 (TLS)<input name="smtp_port" type="number" min="1" max="65535" value="{{ account.smtp_port|default(465) }}"></label>
     </div>
-    <label>계정별 번역 프롬프트<textarea name="translation_prompt" maxlength="8000">{{ account.translation_prompt|default('') }}</textarea></label>
-    <div class="actions"><button class="primary" name="action" value="save">저장</button><button name="action" value="test">연결만 테스트</button>
-    {% if account %}<button name="action" value="delete" formnovalidate data-confirm="이 계정을 제거할까요?">계정 제거</button>{% endif %}
+    <label>계정별 번역 지침<textarea name="translation_prompt" maxlength="8000">{{ account.translation_prompt|default('') }}</textarea></label>
+    <div class="actions"><button class="primary" name="action" value="save">저장</button><button name="action" value="test">연결 테스트</button>
+    {% if account %}<button name="action" value="delete" formnovalidate data-confirm="이 메일 계정을 삭제할까요?">계정 삭제</button>{% endif %}
     </div>
   </form>
 </section>

@@ -64,12 +64,12 @@ def telegram_from_form(form, previous):
     group = form.get("telegram_group_chat_id", "").strip()
     private = form.get("telegram_private_chat_id", "").strip()
     if group and (not re.fullmatch(r"-[0-9]+", group) or int(group) == 0):
-        raise ValueError("그룹 Chat ID는 음수입니다.")
+        raise ValueError("그룹 채팅 ID는 음수로 입력하세요.")
     if private and (not re.fullmatch(r"[0-9]+", private) or int(private) == 0):
-        raise ValueError("개인 Chat ID는 양수입니다.")
+        raise ValueError("개인 채팅 ID는 양수로 입력하세요.")
     chat = int(group or 0) if mode == "group" else int(private or 0)
     if not chat:
-        raise ValueError("Telegram Chat ID를 입력하세요.")
+        raise ValueError("텔레그램 채팅 ID를 입력하세요.")
     old_chat = previous.get("telegram_chat_id")
     updated = {
         "telegram_chat_mode": mode, "telegram_chat_id": chat,
@@ -88,7 +88,7 @@ def check_telegram(token, chat, mode):
     result = mailbot.telegram(token, "getChat", chat_id=chat)
     expected = {"group", "supergroup"} if mode == "group" else {"private"}
     if result.get("type") not in expected:
-        raise ValueError("텔레그램 채팅 종류와 Chat ID를 확인하세요.")
+        raise ValueError("선택한 채팅 종류와 채팅 ID를 확인하세요.")
     return result
 
 

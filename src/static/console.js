@@ -153,7 +153,7 @@ async function loadCodexDetails() {
   modelRequest?.abort();
   if (!selectedCodex.value) {
     document.getElementById("codex-info").textContent = "";
-    renderQuota("번역 모델에서 연결을 선택하세요.");
+    renderQuota("번역 서비스에서 사용할 계정이나 API를 선택하세요.");
     refreshCodex.disabled = true;
     return;
   }
@@ -240,7 +240,7 @@ for (const form of document.querySelectorAll("[data-test-action]")) {
           knownChat.append(option);
         }
         document.getElementById("known-chat-field").hidden = payload.chats.length === 0;
-        result.textContent = payload.chats.length ? "발견한 채팅을 선택하세요." : "채팅을 찾지 못했습니다. 봇에게 /myid를 보낸 뒤 다시 찾으세요.";
+        result.textContent = payload.chats.length ? "목록에서 채팅을 선택하세요." : "채팅을 찾지 못했습니다. 봇에게 /myid를 보낸 뒤 다시 조회하세요.";
       }
     } catch {
       result.dataset.error = "true";
@@ -280,7 +280,7 @@ async function refreshStatus() {
     error.dataset.error = String(Boolean(status.last_error));
     const form = document.getElementById("worker-action");
     form.action = status.running ? form.dataset.pause : form.dataset.resume;
-    form.querySelector("button").textContent = status.running ? "일시정지" : "시작·재개";
+    form.querySelector("button").textContent = status.running ? "일시 정지" : "봇 시작";
     document.querySelectorAll("[data-mailbox-state]").forEach((item, index) => {
       item.textContent = status.accounts[index] || item.dataset.default;
     });
@@ -296,10 +296,10 @@ async function refreshRetranslation() {
     const response = await fetch(retranslation.dataset.url);
     if (!response.ok || response.redirected) throw new Error();
     const job = await response.json();
-    retranslation.textContent = "UID " + job.uid + " · " + job.state;
+    retranslation.textContent = "메일 번호 " + job.uid + " · " + job.state;
     if (job.pending) setTimeout(refreshRetranslation, 3000);
   } catch {
-    retranslation.textContent = "재번역 상태를 확인하지 못했습니다.";
+    retranslation.textContent = "번역 요청 상태를 확인하지 못했습니다.";
     setTimeout(refreshRetranslation, 8000);
   }
 }

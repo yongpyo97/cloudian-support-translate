@@ -30,7 +30,7 @@ from mailbot_imap import ImapLoginError
 from mailbot_model_api import API_CONNECTION, ModelAPI, api_base_url, api_models
 from mailbot_service import BotService, service_lock
 from mailbot_web_access import CloudflareAccess
-from mailbot_web_codex import CodexConnections, DeviceLogin
+from mailbot_web_codex import DEFAULT_ACCOUNT_LABEL, CodexConnections, DeviceLogin
 from mailbot_web_settings import Settings, account_from_form, check_telegram, runtime_settings, telegram_from_form
 
 
@@ -221,6 +221,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                                    default_prompt=mailbot.DEFAULT_REPLY_PROMPT, reply_model=mailbot_reply.REPLY_MODEL,
                                    has_token=bool(settings.get("linux_token")), codex_connections=connections.list(),
                                    selected_codex=connections.selected(settings), api_connection=API_CONNECTION,
+                                   default_account_label=DEFAULT_ACCOUNT_LABEL,
                                    api_url=settings.get("model_api", {}).get("url", ""),
                                    last_success=service.last_success, last_error=service.last_error,
                                    mailbox_states=account_states(settings))
@@ -240,7 +241,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                     receive, reply = api_models(values.pop("codex_model") or "", values.pop("reply_codex_model"))
                     settings.update(api_receive_model=receive, api_reply_model=reply)
                 elif connection and connection not in dict(connections.list()):
-                    raise ValueError("사용할 모델 연결을 다시 선택하세요.")
+                    raise ValueError("번역 서비스에서 계정이나 API를 다시 선택하세요.")
                 settings.update(mailbot.runtime_options(settings | values), codex_connection=connection)
                 save(settings, restart=True)
             elif section == "appearance":
@@ -255,7 +256,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                     try:
                         result = verify_telegram_form(form, settings)[2]
                     except (ValueError, RuntimeError, OSError, URLError) as error:
-                        message = str(error) if isinstance(error, ValueError) else "텔레그램 연결에 실패했습니다. 토큰과 Chat ID를 확인하세요."
+                        message = str(error) if isinstance(error, ValueError) else "텔레그램 연결에 실패했습니다. 봇 토큰과 채팅 ID를 확인하세요."
                         return {"message": message}, 422
                     return {"message": telegram_test_message(result)}
                 updated, token, result = verify_telegram_form(form, settings)
@@ -392,12 +393,12 @@ def create_app(settings_store, service, device_login, logs, *, password, session
             account = get_account(settings, index)
             if request.method == "POST":
                 if not applied or request.form.get("account_identity") != identity(account):
-                    raise ValueError("현재 연결과 메일 계정을 확인하세요.")
+                    raise ValueError("봇 실행 상태와 선택한 메일 계정을 확인하세요.")
                 uid = int(request.form["uid"])
                 raw_validity = request.form.get("validity")
                 validity = int(raw_validity) if raw_validity else None
                 if not 1 <= uid <= 4294967295 or (validity is not None and validity < 1) or settings.get("web_paused"):
-                    raise ValueError("메일 UID와 봇 실행 상태를 확인하세요.")
+                    raise ValueError("메일 번호와 봇 실행 상태를 확인하세요.")
                 key = mailbot.mailbox_key(settings | account)
                 with closing(mailbot.open_state(config)) as database, database:
                     queued = database.execute("INSERT OR IGNORE INTO manual_retranslation VALUES (?, ?, ?, NULL)",
@@ -408,7 +409,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                     service.snapshot()
                     service.set_retranslation(key, uid, "대기 중")
                     service.worker.request("retranslate", (key, uid, validity))
-                flash(f"메일 UID {uid} 재번역을 요청했습니다.")
+                flash(f"메일 번호 {uid}의 번역을 다시 요청했습니다.")
                 return redirect(url_for("uid_directory", index=index, source=request.args.get("source", "inbox"),
                                         q=request.args.get("q", ""), before=request.args.get("before", ""), job=uid))
             source = request.args.get("source", "inbox")
@@ -466,7 +467,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
         if api:
             try:
                 models = [{"id": model} for model in api.models()]
-                return {"models": models, "message": f"모델 API · {len(models)}개 모델"}
+                return {"models": models, "message": f"{len(models)}개 모델을 불러왔습니다."}
             except RuntimeError as error:
                 return {"models": [], "message": f"{error} · 모델 ID를 직접 입력할 수 있습니다."}, 502
         codex = connections.executable(connection)
@@ -486,7 +487,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
             profile = settings.get("model_api", {})
             if action == "remove":
                 if connections.selected(settings) == API_CONNECTION:
-                    raise ValueError("다른 모델 연결을 선택해 저장한 뒤 API 연결을 삭제하세요.")
+                    raise ValueError("다른 번역 서비스를 선택해 저장한 뒤 이 외부 API를 삭제하세요.")
                 for field in ("model_api", "api_receive_model", "api_reply_model"):
                     settings.pop(field, None)
                 save(settings)
@@ -506,7 +507,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 if action == "save":
                     settings["model_api"] = {"url": base, "key": settings_store.seal(key)}
                     save(settings, restart=connections.selected(settings) == API_CONNECTION)
-                    flash("모델 API를 저장했습니다. 사용할 연결에서 선택할 수 있습니다.")
+                    flash("외부 API를 저장했습니다. 번역 서비스에서 선택할 수 있습니다.")
         if action == "test":
             try:
                 count = len(ModelAPI(base, key).models())
@@ -517,9 +518,9 @@ def create_app(settings_store, service, device_login, logs, *, password, session
 
     @app.post("/codex/login")
     def connect_codex():
-        label = " ".join(request.form.get("label", "").split()) or "웹 Codex"
+        label = " ".join(request.form.get("label", "").split()) or DEFAULT_ACCOUNT_LABEL
         if len(label) > 40:
-            raise ValueError("Codex 연결 이름은 40자 이내로 입력하세요.")
+            raise ValueError("계정 이름은 40자 이내로 입력하세요.")
         device_login.start(label)
         return redirect(url_for("dashboard", _anchor="translation"))
 
@@ -547,12 +548,12 @@ def create_app(settings_store, service, device_login, logs, *, password, session
             except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
                 if selected and not settings.get("web_paused"):
                     service.worker.request("resume")
-                raise ValueError("Codex 연결을 해제하지 못했습니다. 다시 시도하세요.") from None
+                raise ValueError("ChatGPT 계정 연결을 해제하지 못했습니다. 다시 시도하세요.") from None
             if selected:
                 applied = False
                 settings.update(codex_connection="", web_paused=True)
                 save(settings)
-        flash(f"{registered[connection]} 연결을 삭제했습니다.")
+        flash(f"{registered[connection]} 연결을 해제했습니다.")
         return redirect(url_for("dashboard", _anchor="translation"))
 
     @app.post("/worker/<action>")
