@@ -30,59 +30,6 @@
 body { margin: 0; }
 [hidden] { display: none !important; }
 
-.console {
-  display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
-  min-height: 100vh;
-}
-
-.site-header {
-  background: var(--rail);
-  color: var(--rail-ink);
-  padding: 28px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
-
-.console .site-header {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100dvh;
-  overflow-y: auto;
-}
-
-.brand {
-  color: var(--rail-ink);
-  display: grid;
-  width: fit-content;
-  padding-inline: 10px;
-  text-decoration: none;
-}
-
-.brand span:first-child { font-size: 22px; font-weight: 750; letter-spacing: -.035em; }
-.brand span:last-child { color: var(--rail-muted); font-size: 13px; }
-.site-header nav { display: grid; gap: 5px; }
-.site-header nav a {
-  border-radius: 9px;
-  color: var(--rail-muted);
-  padding: 10px 12px;
-  text-decoration: none;
-  font-weight: 600;
-}
-.site-header nav a:hover { background: #202f4b; color: var(--rail-ink); }
-.site-header nav a[aria-current] { background: #2b416a; color: var(--rail-ink); }
-.site-header .logout { margin-top: auto; }
-.site-header .logout button {
-  width: 100%;
-  border-color: #5c6e8c;
-  background: transparent;
-  color: var(--rail-ink);
-}
-.site-header .logout button:hover { background: #202f4b; border-color: var(--rail-muted); }
-.site-header :focus-visible { outline-color: #b4caff; }
-
 main {
   width: 100%;
   max-width: 1320px;
@@ -157,26 +104,8 @@ section {
 #quota-account { font-size: 13px; overflow-wrap: anywhere; }
 #quota-windows { display: grid; gap: 10px; }
 #quota-windows:not(:empty), #quota-credits, .quota-status:not(:empty) { margin-top: 10px; }
-.quota-window { background: var(--surface); border-radius: 10px; padding: 10px 12px; }
-.quota-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .quota-period { font-size: 13px; font-weight: 650; }
 .quota-value { color: var(--accent); font-size: 19px; letter-spacing: -.03em; }
-.quota-window:has(meter[data-level="low"]) .quota-value { color: var(--warn); }
-.quota-window meter {
-  display: block;
-  width: 100%;
-  height: 8px;
-  margin: 6px 0;
-  appearance: none;
-  border: 0;
-  border-radius: 8px;
-  background: var(--line);
-  --meter-fill: var(--accent);
-}
-.quota-window meter[data-level="low"] { --meter-fill: var(--warn); }
-.quota-window meter::-webkit-meter-bar { background: var(--line); border: 0; border-radius: 8px; }
-.quota-window meter::-webkit-meter-optimum-value { background: var(--meter-fill); border-radius: 8px; }
-.quota-window meter::-moz-meter-bar { background: var(--meter-fill); border-radius: 8px; }
 .quota-status { font-size: 14px; }
 
 .mailboxes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -295,32 +224,15 @@ td.actions button, td.actions form { display: inline-block; margin-block: 2px; }
   border-radius: 10px;
   font: 13px/1.7 ui-monospace, Consolas, monospace;
 }
-.standalone .site-header { padding: 14px 22px; }
 .login { max-width: 420px; margin: 30px auto; }
 
 @media (max-width: 1020px) {
-  .console { grid-template-columns: 178px minmax(0, 1fr); }
-  .site-header { padding-inline: 12px; }
   .settings-grid { grid-template-columns: 1fr; }
   .mailboxes li { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .mailboxes .actions { grid-column: 1 / -1; }
 }
 
 @media (max-width: 740px) {
-  .console { display: block; }
-  .console .site-header {
-    position: static;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 14px;
-    align-items: center;
-    height: auto;
-    padding: 14px 16px;
-  }
-  .site-header .brand { padding-inline: 0; }
-  .site-header .logout { grid-column: 2; grid-row: 1; margin-top: 0; }
-  .site-header nav { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .site-header nav a { font-size: 13px; padding: 10px 5px; text-align: center; }
   .dashboard-top, .settings-grid { gap: 14px; }
   main > section, main > div { margin-bottom: 14px; }
 }

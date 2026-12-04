@@ -1,0 +1,26 @@
+<!-- Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#040 -->
+{% set active = {'account_editor': 'accounts', 'uid_directory': 'accounts', 'discover': 'telegram'}.get(request.endpoint, 'overview') %}
+<aside class="ux u040 is-wide" data-side-rail>
+  <nav class="u040-rail" aria-label="관리 메뉴">
+    <div class="u040-top">
+      <a class="rail-brand" href="{{ url_for('dashboard') }}" aria-label="Cloudian Support Translate">
+        <span class="u040-logo" aria-hidden="true">C</span>
+        <span class="u040-name">Cloudian<small>Support Translate</small></span>
+      </a>
+    </div>
+    <button class="u040-tog" type="button" aria-expanded="true" aria-label="메뉴 접기" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+    <ul class="u040-nav" data-console-nav>
+      <li class="u040-hl" role="presentation"></li>
+      {% for id, label, strokes in [
+        ('overview', '운영 현황', 'M3 12h4l3-7 4 14 3-7h4'),
+        ('accounts', '메일 계정', 'M4 6h16v12H4z M4 6l8 7 8-7'),
+        ('translation', '번역 모델', 'M3 5h11M8 3v2m4 0c-1 5-4 8-8 10m1-7c2 3 4 5 7 5m1 7 4-8 4 8m-6-3h4'),
+        ('telegram', '텔레그램', 'M3 10l18-6-4 16-5-5-4 3 1-6zm6 2 12-8'),
+        ('activity', '활동 기록', 'M4 6h16M4 12h16M4 18h10'),
+        ('appearance', '화면 설정', 'M4 4h16v12H4zM8 20h8m-4-4v4')
+      ] %}
+        <li><a class="u040-it" href="{{ url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if id == active %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ strokes }}"/></svg><span>{{ label }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+</aside>

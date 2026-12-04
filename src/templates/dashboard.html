@@ -1,66 +1,55 @@
 {% extends "base.html" %}
 {% block main %}
-<div id="overview" class="page-heading" data-status-url="{{ url_for('worker_status') }}">
-  <h1>{{ settings.get('company_name') or '메일 번역 관리' }}</h1>
-  <div class="actions">
+<div data-dashboard-pane>
+  <div id="overview" class="page-heading" data-status-url="{{ url_for('worker_status') }}">
+    <h1>운영 현황</h1>
     <form id="worker-action" action="{{ url_for('worker_action', action='resume' if settings.get('web_paused') or not applied else 'pause') }}" method="post"
           data-resume="{{ url_for('worker_action', action='resume') }}" data-pause="{{ url_for('worker_action', action='pause') }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button>{{ '봇 시작' if settings.get('web_paused') or not applied else '일시 정지' }}</button>
     </form>
   </div>
-</div>
-<div class="dashboard-top">
-  <section class="operations" aria-labelledby="operations-title">
-    <div class="section-head"><h2 id="operations-title">운영 현황</h2></div>
-    <dl class="overview">
-      <div><dt>실행 상태</dt><dd id="worker-state" class="worker-state" data-running="{{ 'true' if applied and not settings.get('web_paused') else 'false' }}">{{ status }}</dd></div>
-      <div><dt>마지막 메일 확인 성공</dt><dd id="last-mail-check">{{ last_success|korea_time }}</dd></div>
-      <div><dt>최근 오류</dt><dd id="last-mail-error" data-error="{{ 'true' if last_error else 'false' }}">{{ last_error or '없음' }}</dd></div>
-    </dl>
-    {% if notices %}<p class="panel-note muted">{{ notices[0] }}</p>{% endif %}
-  </section>
-  <section id="usage" class="usage" aria-labelledby="usage-title">
-    <div class="section-head">
-      <h2 id="usage-title">모델 사용 한도</h2>
-      <button type="button" id="refresh-codex" class="quiet" aria-label="모델과 사용 한도 새로고침">새로고침</button>
+  <dl class="operations overview">
+    <div><dt>봇 상태</dt><dd id="worker-state" class="worker-state" data-running="{{ 'true' if applied and not settings.get('web_paused') else 'false' }}">{{ status }}</dd></div>
+    <div><dt>마지막 메일 확인 성공</dt><dd id="last-mail-check">{{ last_success|korea_time }}</dd></div>
+    <div><dt>최근 오류</dt><dd id="last-mail-error" data-error="{{ 'true' if last_error else 'false' }}">{{ last_error or '없음' }}</dd></div>
+  </dl>
+  {% if notices %}<p class="panel-note muted">{{ notices[0] }}</p>{% endif %}
+  <div class="monitoring-grid">
+    <div class="inbox-workspace">
+      <section id="accounts" aria-labelledby="accounts-title">
+        <div class="section-head">
+          <h2 id="accounts-title">메일 계정 <span class="account-count">{{ accounts|length }}개</span></h2>
+          <a class="button primary" href="{{ url_for('account_editor', index=accounts|length) }}">메일 계정 추가</a>
+        </div>
+        {% if accounts %}
+        <table class="account-table">
+          <thead><tr><th scope="col">이메일</th><th scope="col">연결 상태</th><th scope="col">작업</th></tr></thead>
+          <tbody>
+          {% for account in accounts %}
+            <tr>
+              <th scope="row" class="mailbox-title">
+                <a href="{{ url_for('uid_directory', index=loop.index0) }}">{{ account.imap_user }}</a>
+                <small>{{ account.mailbox|default('INBOX') }} · {{ account.imap_host }}:{{ account.imap_port|default(993) }}</small>
+              </th>
+              <td class="mailbox-state">
+                <span data-mailbox-state data-state="{{ 'ready' if mailbox_states[loop.index0] == '수신 연결 확인' else '' }}" data-default="{{ '확인 대기' if account.linux_password else '비밀번호 필요' }}">{{ mailbox_states[loop.index0] or ('확인 대기' if account.linux_password else '비밀번호 필요') }}</span>
+                <small>{{ '발송 서버 설정됨' if account.smtp_host else '발송 서버 미설정' }}</small>
+              </td>
+              <td><div class="actions account-actions"><a class="button" href="{{ url_for('uid_directory', index=loop.index0) }}">메일 조회</a><a class="button" href="{{ url_for('account_editor', index=loop.index0) }}" aria-label="{{ account.imap_user }} 수정">수정</a></div></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="muted">저장된 이메일 계정이 없습니다.</p>{% endif %}
+      </section>
+      {% include "lucian/activity.html" %}
     </div>
-    <p id="quota-account" class="muted" hidden></p>
-    <div id="quota-windows"></div>
-    <template id="quota-window">
-      <div class="quota-window">
-        <div class="quota-heading"><span class="quota-period"></span><strong class="quota-value"></strong></div>
-        <meter min="0" max="100"></meter>
-        <p class="quota-reset muted"></p>
-      </div>
-    </template>
-    <p id="quota-credits" class="muted" hidden></p>
-    <p id="quota-status" class="quota-status muted" role="status"></p>
-    <noscript><p class="muted">사용 한도를 보려면 JavaScript를 켜세요.</p></noscript>
-  </section>
+    {% include "lucian/usage.html" %}
+  </div>
 </div>
-<section id="accounts">
-  <div class="section-head"><h2>메일 계정</h2><a class="button primary" href="{{ url_for('account_editor', index=accounts|length) }}">메일 계정 추가</a></div>
-  {% if accounts %}
-  <ul class="mailboxes">
-    {% for account in accounts %}
-    <li>
-      <div class="mailbox-title">
-        <strong>{{ account.imap_user }}</strong>
-        <small>{{ account.mailbox|default('INBOX') }} · {{ account.imap_host }}:{{ account.imap_port|default(993) }}</small>
-      </div>
-      <div class="mailbox-state">
-        <span data-mailbox-state data-default="{{ '확인 대기' if account.linux_password else '비밀번호 필요' }}">{{ mailbox_states[loop.index0] or ('확인 대기' if account.linux_password else '비밀번호 필요') }}</span>
-        <small>{{ '발송 서버 설정됨' if account.smtp_host else '발송 서버 미설정' }}</small>
-      </div>
-      <div class="actions"><a class="button" href="{{ url_for('uid_directory', index=loop.index0) }}">메일 조회</a><a class="button" href="{{ url_for('account_editor', index=loop.index0) }}">수정</a></div>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="muted">저장된 이메일 계정이 없습니다.</p>{% endif %}
-</section>
-<div class="settings-grid">
-<section id="translation">
+<div class="settings-workspace" data-settings-pane>
+<section id="translation" data-console-settings>
   <div class="section-head"><h2>번역 모델</h2></div>
   <form method="post" action="{{ url_for('settings_action', section='translation') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -149,7 +138,7 @@
     </form>
   </details>
 </section>
-<section id="telegram">
+<section id="telegram" data-console-settings>
   <div class="section-head"><h2>텔레그램</h2></div>
   <form method="post" action="{{ url_for('settings_action', section='telegram') }}" data-test-action>
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -174,12 +163,7 @@
     <p class="inline-result" role="status"></p>
   </form>
 </section>
-</div>
-<section id="activity">
-  <div class="section-head"><h2>활동 기록</h2></div>
-  {% if log_lines %}<pre class="logs" tabindex="0" aria-label="최근 활동 기록">{{ log_lines|join('\n') }}</pre>{% else %}<p class="muted">아직 활동 기록이 없습니다.</p>{% endif %}
-</section>
-<section id="appearance">
+<section id="appearance" data-console-settings>
   <div class="section-head"><h2>화면 설정</h2></div>
   <form method="post" action="{{ url_for('settings_action', section='appearance') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -190,4 +174,5 @@
     <button class="primary">화면 설정 저장</button>
   </form>
 </section>
+</div>
 {% endblock %}

@@ -54,6 +54,8 @@ const quotaStatus = document.getElementById("quota-status");
 const quotaAccount = document.getElementById("quota-account");
 const quotaWindows = document.getElementById("quota-windows");
 const quotaCredits = document.getElementById("quota-credits");
+const quotaPanel = document.getElementById("usage");
+const quotaWarning = quotaPanel?.querySelector(".u299-wn");
 const quotaTemplate = document.getElementById("quota-window");
 const percentFormat = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
 const resetFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -72,6 +74,8 @@ function quotaPeriod(minutes, index) {
 function renderQuota(message, limit = null) {
   quotaWindows.replaceChildren();
   quotaStatus.textContent = message;
+  quotaPanel.classList.remove("is-warn");
+  quotaWarning.hidden = true;
   quotaCredits.hidden = true;
   quotaAccount.hidden = !selectedCodex.value;
   quotaAccount.textContent = selectedCodex.selectedOptions[0].textContent.trim();
@@ -82,12 +86,24 @@ function renderQuota(message, limit = null) {
     const remaining = Math.max(0, Math.min(100, 100 - window.usedPercent));
     const period = quotaPeriod(window.windowDurationMins, index);
     const row = quotaTemplate.content.cloneNode(true);
-    const meter = row.querySelector("meter");
+    const track = row.querySelector(".u299-tr");
+    const fill = track.querySelector(".u299-fl");
+    const tooltip = track.querySelector(".u299-tt");
+    const used = 100 - remaining;
     row.querySelector(".quota-period").textContent = period;
     row.querySelector(".quota-value").textContent = (remaining > 0 && remaining < 0.1 ? "<0.1" : percentFormat.format(remaining)) + "% 남음";
-    meter.value = remaining;
-    meter.dataset.level = remaining <= 10 ? "low" : "normal";
-    meter.setAttribute("aria-label", period + " 잔여율");
+    track.setAttribute("aria-valuenow", String(remaining));
+    track.setAttribute("aria-valuetext", row.querySelector(".quota-value").textContent);
+    track.setAttribute("aria-label", period + " 잔여율");
+    fill.style.width = remaining + "%";
+    fill.classList.toggle("is-hi", used >= 80 && used < 100);
+    fill.classList.toggle("is-max", used === 100);
+    tooltip.textContent = percentFormat.format(used) + "% 사용";
+    tooltip.style.left = Math.min(84, Math.max(16, remaining)) + "%";
+    if (used >= 80) {
+      quotaPanel.classList.add("is-warn");
+      quotaWarning.hidden = false;
+    }
     const reset = new Date(window.resetsAt * 1000);
     row.querySelector(".quota-reset").textContent = window.resetsAt > 0 && Number.isFinite(reset.getTime())
       ? resetFormat.format(reset) + " (KST) 초기화" : "초기화 시각 확인 불가";
@@ -283,6 +299,7 @@ async function refreshStatus() {
     form.querySelector("button").textContent = status.running ? "일시 정지" : "봇 시작";
     document.querySelectorAll("[data-mailbox-state]").forEach((item, index) => {
       item.textContent = status.accounts[index] || item.dataset.default;
+      item.dataset.state = item.textContent === "수신 연결 확인" ? "ready" : "";
     });
   } catch {
     // Keep the most recent visible status if a refresh fails.

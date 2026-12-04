@@ -1,0 +1,19 @@
+<!-- Lucian UX/UI Prompt #299 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#299 -->
+<section id="usage" class="ux u299 usage" aria-labelledby="usage-title">
+  <div class="u299-wn" role="status" hidden><i aria-hidden="true">!</i><span>사용 한도에 가까워졌습니다.</span></div>
+  <div class="section-head">
+    <div><h2 id="usage-title">모델 사용 한도</h2><p id="quota-account" class="muted" hidden></p></div>
+    <button type="button" id="refresh-codex" class="quiet" aria-label="모델과 사용 한도 새로고침">새로고침</button>
+  </div>
+  <div class="u299-ls" id="quota-windows"></div>
+  <template id="quota-window">
+    <div class="u299-rw">
+      <div class="u299-tp"><span class="u299-nm quota-period"></span><strong class="quota-value"></strong></div>
+      <div class="u299-tr" role="progressbar" aria-valuemin="0" aria-valuemax="100" tabindex="0"><span class="u299-fl"></span><span class="u299-lm" aria-hidden="true"></span><span class="u299-tt" aria-hidden="true"></span></div>
+      <p class="quota-reset muted"></p>
+    </div>
+  </template>
+  <p id="quota-credits" class="muted" hidden></p>
+  <p id="quota-status" class="quota-status muted" role="status"></p>
+  <noscript><p class="muted">사용 한도를 보려면 JavaScript를 켜세요.</p></noscript>
+</section>

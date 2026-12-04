@@ -4,26 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Cloudian Support Translate{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='console.css') }}">
+  {% for sheet in ('lucian-tokens.css', 'lucian-040.css', 'lucian-299.css', 'lucian-166.css', 'console.css', 'console-layout.css') %}
+  <link rel="stylesheet" href="{{ url_for('static', filename=sheet) }}">
+  {% endfor %}
   <script defer src="{{ url_for('static', filename='console.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='console-layout.js') }}"></script>
 </head>
 <body id="top" class="{{ 'console' if g.admin else 'standalone' }}">
   <a class="skip-link" href="#main">본문으로 이동</a>
-  <header class="site-header">
-    <a class="brand" href="{{ url_for('dashboard') }}"><span>Cloudian</span><span>Support Translate</span></a>
-    {% if g.admin %}
-    {% set active = {'account_editor': 'accounts', 'uid_directory': 'accounts', 'discover': 'telegram'}.get(request.endpoint, 'overview') %}
-    <nav aria-label="관리 메뉴" data-console-nav>
-      {% for id, label in [('overview', '운영 현황'), ('accounts', '메일 계정'), ('translation', '번역 모델'), ('telegram', '텔레그램'), ('activity', '활동 기록'), ('appearance', '화면 설정')] %}
-      <a href="{{ url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if active == id %}aria-current="{{ 'location' if request.endpoint == 'dashboard' else 'true' }}"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </nav>
-    <form class="logout" action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>로그아웃</button></form>
-    {% endif %}
-  </header>
-  <main id="main" tabindex="-1">
+  {% if g.admin %}{% include "lucian/rail.html" %}{% endif %}
+  <div class="workspace">
+    <header class="workspace-bar">
+      <a class="workspace-brand" href="{{ url_for('dashboard') }}">{{ (settings.get('company_name') or '메일 번역 관리') if g.admin and settings is defined else 'Cloudian Support Translate' }}</a>
+      {% if g.admin %}
+      <div class="workspace-actions">
+        <button type="button" id="theme-toggle" aria-pressed="false" hidden>어두운 화면</button>
+        <form class="logout" action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>로그아웃</button></form>
+      </div>
+      {% endif %}
+    </header>
+    <main id="main" tabindex="-1">
     {% for message in get_flashed_messages() %}<p class="notice flash" role="status">{{ message }}</p>{% endfor %}
     {% block main %}{% endblock %}
-  </main>
+    </main>
+  </div>
 </body>
 </html>
