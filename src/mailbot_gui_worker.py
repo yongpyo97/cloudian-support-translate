@@ -241,7 +241,7 @@ class MailWorker:
                 if command == "poll":
                     self.events.put(("poll-error", detail))
             mail_due = None if paused else time.monotonic() + int(settings.get("poll_seconds", 60))
-            self.events.put(("worker-status", "일시정지" if paused else ("확인 오류 · 로그 참조" if failed else "메일 확인 대기")))
+            self.events.put(("worker-status", "일시정지" if paused else ("메일 확인 실패" if failed else "메일 확인 대기")))
 
     def record_account_status(self, account, status):
         self.events.put(("account-status", (account_key(account), status)))
@@ -257,10 +257,10 @@ class MailWorker:
             self.engine.poll(settings, password, token, codex, database,
                              retranslate=uid, retranslate_validity=validity, interactive=True)
         except NETWORK_ERRORS:
-            self.events.put(("retranslation", (account, uid, "실패 · 활동 로그 확인")))
+            self.events.put(("retranslation", (account, uid, "번역 실패 · 활동 기록 확인")))
             raise
         pending = database.execute(query, (key, uid)).fetchone()
-        status = "다음 확인 때 재시도" if pending else "재번역·텔레그램 전송 완료"
+        status = "다음 확인 때 재시도" if pending else "번역 및 텔레그램 전송 완료"
         self.events.put(("retranslation", (account, uid, status)))
         if not pending:
-            self.events.put(("notice", f"메일 UID {uid} 재번역·전송 완료"))
+            self.events.put(("notice", f"메일 번호 {uid} 번역 및 전송 완료"))

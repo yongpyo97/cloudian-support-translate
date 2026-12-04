@@ -47,17 +47,18 @@ with their backups. Remove older Linux versions from GHCR and each server after 
 
 ## Manage Codex connections
 
-Open **Codex 번역** to register a connection. Give it a name, request a device
-code, and approve it on the OpenAI page. Select the connection and receive and
-reply models, then save the translation settings. **모델·사용량 새로고침** reads the
-selected account's model list and quota.
+In **번역 모델**, open **ChatGPT 계정 관리** and choose **ChatGPT 계정 연결**.
+Enter an account name if desired, then approve the connection with the code shown.
+Under **번역 서비스**, select the account and the models for incoming mail and
+replies, then save. **새로고침** in **모델 사용 한도** reads the model list and quota
+for the selected account.
 
 The app encrypts web credentials in `settings.codex.sqlite3` in the state volume.
 Keep that database with the vault key during a move or backup. The container uses
 temporary memory-backed files for the Codex CLI. An existing login in the separate
-`/codex` volume appears as **기존 서버 Codex**. Use **연결 삭제** to remove a specific
-account. Removing the selected account pauses the bot until you select an account
-and resume processing.
+`/codex` volume appears as **서버에 연결된 ChatGPT 계정**. Use **연결 해제** to remove
+a specific account. Removing the selected account pauses the bot until you select
+an account and start processing again.
 
 ## Use Cloudflare Access for administrator login
 
