@@ -48,22 +48,59 @@ async function checkDevice() {
 
 if (codexState?.dataset.active === "yes") checkDevice();
 
-function quotaLine(limit) {
-  const windows = [limit.primary, limit.secondary]
-    .filter((window) => window && Number.isFinite(window.usedPercent))
-    .map((window) => {
-      const minutes = window.windowDurationMins;
-      const reset = window.resetsAt ? new Date(window.resetsAt * 1000).toLocaleString("ko-KR") : "";
-      return [minutes ? minutes + "분" : "", (100 - window.usedPercent) + "% 남음", reset].filter(Boolean).join(" · ");
-    });
-  const credits = limit.credits;
-  if (credits?.unlimited) windows.push("크레딧 무제한");
-  else if (credits?.balance != null) windows.push("크레딧 " + credits.balance);
-  return windows.join(" / ");
-}
-
 const refreshCodex = document.getElementById("refresh-codex");
 const selectedCodex = document.getElementById("codex-connection");
+const quotaStatus = document.getElementById("quota-status");
+const quotaAccount = document.getElementById("quota-account");
+const quotaWindows = document.getElementById("quota-windows");
+const quotaCredits = document.getElementById("quota-credits");
+const quotaTemplate = document.getElementById("quota-window");
+const percentFormat = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
+const resetFormat = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", month: "short", day: "numeric",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function quotaPeriod(minutes, index) {
+  if (minutes === 10080) return "주간 한도";
+  if (!(minutes > 0)) return index === 0 ? "기본 한도" : "추가 한도";
+  if (minutes % 1440 === 0) return (minutes / 1440) + "일 한도";
+  if (minutes % 60 === 0) return (minutes / 60) + "시간 한도";
+  return minutes + "분 한도";
+}
+
+function renderQuota(message, limit = null) {
+  quotaWindows.replaceChildren();
+  quotaStatus.textContent = message;
+  quotaCredits.hidden = true;
+  quotaAccount.hidden = !selectedCodex.value;
+  quotaAccount.textContent = selectedCodex.selectedOptions[0].textContent.trim();
+  if (!limit) return;
+
+  [limit.primary, limit.secondary].forEach((window, index) => {
+    if (!window || !Number.isFinite(window.usedPercent)) return;
+    const remaining = Math.max(0, Math.min(100, 100 - window.usedPercent));
+    const period = quotaPeriod(window.windowDurationMins, index);
+    const row = quotaTemplate.content.cloneNode(true);
+    const meter = row.querySelector("meter");
+    row.querySelector(".quota-period").textContent = period;
+    row.querySelector(".quota-value").textContent = (remaining > 0 && remaining < 0.1 ? "<0.1" : percentFormat.format(remaining)) + "% 남음";
+    meter.value = remaining;
+    meter.dataset.level = remaining <= 10 ? "low" : "normal";
+    meter.setAttribute("aria-label", period + " 잔여율");
+    const reset = new Date(window.resetsAt * 1000);
+    row.querySelector(".quota-reset").textContent = window.resetsAt > 0 && Number.isFinite(reset.getTime())
+      ? resetFormat.format(reset) + " (KST) 초기화" : "초기화 시각 확인 불가";
+    quotaWindows.append(row);
+  });
+
+  const credits = limit.credits;
+  if (credits?.unlimited || credits?.balance != null) {
+    quotaCredits.textContent = credits.unlimited ? "크레딧 무제한" : "추가 크레딧 " + credits.balance;
+    quotaCredits.hidden = false;
+  }
+  if (quotaWindows.childElementCount || !quotaCredits.hidden) quotaStatus.textContent = "";
+}
 
 const modelFields = [...document.querySelectorAll(".model-field")].map((field) => ({
   select: field.querySelector("select"),
@@ -116,7 +153,8 @@ async function loadCodexDetails() {
   modelRequest?.abort();
   if (!selectedCodex.value) {
     document.getElementById("codex-info").textContent = "";
-    refreshCodex.disabled = false;
+    renderQuota("번역 모델에서 연결을 선택하세요.");
+    refreshCodex.disabled = true;
     return;
   }
   const pending = new AbortController();
@@ -124,6 +162,9 @@ async function loadCodexDetails() {
   const info = document.getElementById("codex-info");
   refreshCodex.disabled = true;
   info.textContent = "모델 목록을 불러오는 중입니다.";
+  const externalAPI = modelType === "api";
+  const apiMessage = "외부 API의 사용 한도는 공급자 대시보드에서 확인하세요.";
+  renderQuota(externalAPI ? apiMessage : "Codex 사용 한도를 불러오는 중입니다.");
   try {
     const connection = new URLSearchParams({connection: selectedCodex.value});
     const response = await fetch("/codex?" + connection, {signal: pending.signal});
@@ -132,13 +173,16 @@ async function loadCodexDetails() {
     if (pending.signal.aborted) return;
     if (!response.ok && !data.message) throw new Error();
     renderModels(data.models || []);
-    const account = data.account?.account;
-    const summary = data.message || account?.email || account?.type || "Codex 모델 목록";
-    const windows = data.limits ? quotaLine(data.limits) : "";
-    info.textContent = windows ? summary + " · " + windows : summary;
+    info.textContent = data.message || (data.models?.length
+      ? data.models.length + "개 모델을 불러왔습니다."
+      : "모델 목록이 비어 있습니다. 모델 ID를 직접 입력할 수 있습니다.");
+    if (!externalAPI) renderQuota("Codex 사용 한도를 확인할 수 없습니다.", data.limits);
     if (data.device) renderDevice(data.device);
   } catch {
-    if (!pending.signal.aborted) info.textContent = "모델 목록을 가져오지 못했습니다. 모델 ID를 직접 입력할 수 있습니다.";
+    if (!pending.signal.aborted) {
+      info.textContent = "모델 목록을 가져오지 못했습니다. 모델 ID를 직접 입력할 수 있습니다.";
+      renderQuota(externalAPI ? apiMessage : "사용 한도를 가져오지 못했습니다. 새로고침해 주세요.");
+    }
   } finally {
     if (modelRequest === pending) refreshCodex.disabled = false;
   }
@@ -208,14 +252,32 @@ for (const form of document.querySelectorAll("[data-test-action]")) {
 }
 
 const overview = document.getElementById("overview");
+if (overview) {
+  const menu = [...document.querySelectorAll("[data-console-nav] a")];
+  function updateMenu() {
+    const hash = window.location.hash;
+    const active = menu.find((link) => link.hash === hash) || menu[0];
+    for (const link of menu) {
+      if (link === active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("hashchange", updateMenu);
+  updateMenu();
+}
+
 async function refreshStatus() {
   try {
     const response = await fetch(overview.dataset.statusUrl);
     if (!response.ok || response.redirected) return;
     const status = await response.json();
-    document.getElementById("worker-state").textContent = status.state;
+    const state = document.getElementById("worker-state");
+    state.textContent = status.state;
+    state.dataset.running = String(status.running);
     document.getElementById("last-mail-check").textContent = status.last_success;
-    document.getElementById("last-mail-error").textContent = status.last_error || "없음";
+    const error = document.getElementById("last-mail-error");
+    error.textContent = status.last_error || "없음";
+    error.dataset.error = String(Boolean(status.last_error));
     const form = document.getElementById("worker-action");
     form.action = status.running ? form.dataset.pause : form.dataset.resume;
     form.querySelector("button").textContent = status.running ? "일시정지" : "시작·재개";

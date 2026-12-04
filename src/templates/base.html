@@ -7,16 +7,22 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='console.css') }}">
   <script defer src="{{ url_for('static', filename='console.js') }}"></script>
 </head>
-<body>
-  <header><div class="bar">
-    <a class="brand" href="{{ url_for('dashboard') }}">Cloudian Support Translate</a>
+<body id="top" class="{{ 'console' if g.admin else 'standalone' }}">
+  <a class="skip-link" href="#main">본문으로 이동</a>
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span>Cloudian</span><span>Support Translate</span></a>
     {% if g.admin %}
-    <nav aria-label="관리"><a href="{{ url_for('dashboard', _anchor='overview') }}">운영 현황</a><a href="{{ url_for('dashboard', _anchor='accounts') }}">메일 계정</a><a href="{{ url_for('dashboard', _anchor='translation') }}">번역</a><a href="{{ url_for('dashboard', _anchor='telegram') }}">텔레그램</a><a href="{{ url_for('dashboard', _anchor='activity') }}">활동 로그</a></nav>
-    <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Access 로그아웃' if config.ACCESS_LOGIN else '로그아웃' }}</button></form>
+    {% set active = {'account_editor': 'accounts', 'uid_directory': 'accounts', 'discover': 'telegram'}.get(request.endpoint, 'overview') %}
+    <nav aria-label="관리 메뉴" data-console-nav>
+      {% for id, label in [('overview', '운영 현황'), ('accounts', '메일 계정'), ('translation', '번역 모델'), ('telegram', '텔레그램'), ('activity', '활동 로그'), ('appearance', '화면 설정')] %}
+      <a href="{{ url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if active == id %}aria-current="{{ 'location' if request.endpoint == 'dashboard' else 'true' }}"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form class="logout" action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ 'Access 로그아웃' if config.ACCESS_LOGIN else '로그아웃' }}</button></form>
     {% endif %}
-  </div></header>
-  <main>
-    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  </header>
+  <main id="main" tabindex="-1">
+    {% for message in get_flashed_messages() %}<p class="notice flash" role="status">{{ message }}</p>{% endfor %}
     {% block main %}{% endblock %}
   </main>
 </body>

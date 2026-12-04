@@ -1,21 +1,44 @@
 {% extends "base.html" %}
 {% block main %}
-<section id="overview" data-status-url="{{ url_for('worker_status') }}">
-  <div class="heading">
-    <div><h1>{{ settings.get('company_name') or '메일 번역 관리' }}</h1></div>
+<div id="overview" class="page-heading" data-status-url="{{ url_for('worker_status') }}">
+  <h1>{{ settings.get('company_name') or '메일 번역 관리' }}</h1>
+  <div class="actions">
     <form id="worker-action" action="{{ url_for('worker_action', action='resume' if settings.get('web_paused') or not applied else 'pause') }}" method="post"
           data-resume="{{ url_for('worker_action', action='resume') }}" data-pause="{{ url_for('worker_action', action='pause') }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button>{{ '시작·재개' if settings.get('web_paused') or not applied else '일시정지' }}</button>
     </form>
   </div>
-  <dl class="overview">
-    <div><dt>실행 상태</dt><dd id="worker-state">{{ status }}</dd></div>
-    <div><dt>마지막 메일 확인 성공</dt><dd id="last-mail-check">{{ last_success|korea_time }}</dd></div>
-    <div><dt>최근 오류</dt><dd id="last-mail-error">{{ last_error or '없음' }}</dd></div>
-  </dl>
-  {% if notices %}<p class="muted">{{ notices[0] }}</p>{% endif %}
-</section>
+</div>
+<div class="dashboard-top">
+  <section class="operations" aria-labelledby="operations-title">
+    <div class="section-head"><h2 id="operations-title">운영 현황</h2></div>
+    <dl class="overview">
+      <div><dt>실행 상태</dt><dd id="worker-state" class="worker-state" data-running="{{ 'true' if applied and not settings.get('web_paused') else 'false' }}">{{ status }}</dd></div>
+      <div><dt>마지막 메일 확인 성공</dt><dd id="last-mail-check">{{ last_success|korea_time }}</dd></div>
+      <div><dt>최근 오류</dt><dd id="last-mail-error" data-error="{{ 'true' if last_error else 'false' }}">{{ last_error or '없음' }}</dd></div>
+    </dl>
+    {% if notices %}<p class="panel-note muted">{{ notices[0] }}</p>{% endif %}
+  </section>
+  <section id="usage" class="usage" aria-labelledby="usage-title">
+    <div class="section-head">
+      <h2 id="usage-title">모델 사용 한도</h2>
+      <button type="button" id="refresh-codex" class="quiet" aria-label="모델과 사용 한도 새로고침">새로고침</button>
+    </div>
+    <p id="quota-account" class="muted" hidden></p>
+    <div id="quota-windows"></div>
+    <template id="quota-window">
+      <div class="quota-window">
+        <div class="quota-heading"><span class="quota-period"></span><strong class="quota-value"></strong></div>
+        <meter min="0" max="100"></meter>
+        <p class="quota-reset muted"></p>
+      </div>
+    </template>
+    <p id="quota-credits" class="muted" hidden></p>
+    <p id="quota-status" class="quota-status muted" role="status"></p>
+    <noscript><p class="muted">사용 한도를 보려면 JavaScript를 켜세요.</p></noscript>
+  </section>
+</div>
 <section id="accounts">
   <div class="section-head"><h2>메일 계정</h2><a class="button primary" href="{{ url_for('account_editor', index=accounts|length) }}">계정 추가</a></div>
   {% if accounts %}
@@ -36,10 +59,9 @@
   </ul>
   {% else %}<p class="muted">저장된 이메일 계정이 없습니다.</p>{% endif %}
 </section>
-<div class="columns">
+<div class="settings-grid">
 <section id="translation">
-  <div class="section-head"><h2>번역 모델</h2><button type="button" id="refresh-codex">모델·사용량 새로고침</button></div>
-  <div id="codex-info" aria-live="polite"></div>
+  <div class="section-head"><h2>번역 모델</h2></div>
   <form method="post" action="{{ url_for('settings_action', section='translation') }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>사용할 모델 연결
@@ -49,6 +71,7 @@
         {% if api_url %}<option value="{{ api_connection }}" {{ 'selected' if selected_codex == api_connection }}>모델 API · {{ api_url }}</option>{% endif %}
       </select>
     </label>
+    <p id="codex-info" class="field-feedback" role="status"></p>
     <div class="fields">
       {% for name, label, codex, api in (
         ('codex_model', '수신 메일 모델', settings.get('codex_model') or '', settings.get('api_receive_model', '')),
@@ -127,7 +150,7 @@
   </details>
 </section>
 <section id="telegram">
-  <h2>텔레그램</h2>
+  <div class="section-head"><h2>텔레그램</h2></div>
   <form method="post" action="{{ url_for('settings_action', section='telegram') }}" data-test-action>
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>봇 토큰<input type="password" name="token" autocomplete="new-password" placeholder="{{ '공란이면 기존 토큰 사용' if has_token else 'BotFather 봇 토큰' }}"></label>
@@ -153,15 +176,18 @@
 </section>
 </div>
 <section id="activity">
-  <h2>활동 로그</h2>
-  {% if log_lines %}<pre class="logs">{{ log_lines|join('\n') }}</pre>{% else %}<p class="muted">기록된 로그가 없습니다.</p>{% endif %}
-  <details><summary>회사명과 화면 테마</summary>
-    <form method="post" action="{{ url_for('settings_action', section='appearance') }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="fields"><label>회사명<input name="company_name" maxlength="32" value="{{ settings.get('company_name', '') }}"></label>
-      <label>테마<select name="ui_theme">{% for value, label in [('system', '시스템'), ('light', '밝게'), ('dark', '어둡게')] %}<option value="{{ value }}" {{ 'selected' if settings.get('ui_theme') == value }}>{{ label }}</option>{% endfor %}</select></label></div>
-      <button>화면 설정 저장</button>
-    </form>
-  </details>
+  <div class="section-head"><h2>활동 로그</h2></div>
+  {% if log_lines %}<pre class="logs" tabindex="0" aria-label="최근 활동 로그">{{ log_lines|join('\n') }}</pre>{% else %}<p class="muted">기록된 로그가 없습니다.</p>{% endif %}
+</section>
+<section id="appearance">
+  <div class="section-head"><h2>화면 설정</h2></div>
+  <form method="post" action="{{ url_for('settings_action', section='appearance') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="fields">
+      <label>회사명<input name="company_name" maxlength="32" value="{{ settings.get('company_name', '') }}"></label>
+      <label>테마<select name="ui_theme">{% for value, label in [('system', '시스템'), ('light', '밝게'), ('dark', '어둡게')] %}<option value="{{ value }}" {{ 'selected' if settings.get('ui_theme') == value }}>{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <button class="primary">화면 설정 저장</button>
+  </form>
 </section>
 {% endblock %}

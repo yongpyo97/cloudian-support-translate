@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block main %}
-<section>
+<section class="editor">
+  <a class="back-link" href="{{ url_for('dashboard', _anchor='accounts') }}">메일 계정 목록</a>
   <h1>{{ '메일 계정 수정' if account else '메일 계정 추가' }}</h1>
   {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
   <form method="post">
@@ -18,7 +19,7 @@
     <label>계정별 번역 프롬프트<textarea name="translation_prompt" maxlength="8000">{{ account.translation_prompt|default('') }}</textarea></label>
     <div class="actions"><button class="primary" name="action" value="save">저장</button><button name="action" value="test">연결만 테스트</button>
     {% if account %}<button name="action" value="delete" formnovalidate data-confirm="이 계정을 제거할까요?">계정 제거</button>{% endif %}
-    <a href="{{ url_for('dashboard', _anchor='accounts') }}">돌아가기</a></div>
+    </div>
   </form>
 </section>
 {% endblock %}
