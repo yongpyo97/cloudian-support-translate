@@ -274,7 +274,7 @@ if (overview) {
     const hash = window.location.hash.slice(1);
     if (hash === "main") return;
     const view = document.getElementById(hash)?.closest("[data-console-view]");
-    const active = menu.find((link) => link.hash.slice(1) === view?.id) || menu[0];
+    const active = menu.find((link) => link.dataset.viewName === view?.id) || menu[0];
     for (const link of menu) {
       if (link === active) link.setAttribute("aria-current", "location");
       else link.removeAttribute("aria-current");

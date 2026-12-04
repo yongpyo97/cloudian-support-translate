@@ -1,5 +1,5 @@
 <!-- Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#040 -->
-{% set active = {'account_editor': 'accounts', 'uid_directory': 'accounts', 'discover': 'telegram'}.get(request.endpoint, 'overview') %}
+{% set active = {'account_editor': 'accounts', 'uid_directory': 'accounts', 'discover': 'telegram', 'floorplan_page': 'floorplan'}.get(request.endpoint, 'overview') %}
 <aside class="ux u040 is-wide" data-side-rail>
   <nav class="u040-rail" aria-label="관리 메뉴">
     <div class="u040-top">
@@ -21,7 +21,7 @@
         ('guide', '사용 설명서', 'M12 6v14M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1z'),
         ('floorplan', 'Floorplan', 'M3 4h6v5H3zM15 9h6v5h-6zM3 15h6v5H3zM9 6.5h3v11H9m3-6h3')
       ] %}
-        <li><a class="u040-it" href="{{ url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if id == active %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ strokes }}"/></svg><span>{{ label }}</span></a></li>
+        <li><a class="u040-it" data-view-name="{{ id }}" href="{{ url_for('floorplan_page') if id == 'floorplan' else url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if id == active %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ strokes }}"/></svg><span>{{ label }}</span></a></li>
       {% endfor %}
     </ul>
   </nav>

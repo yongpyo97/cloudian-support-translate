@@ -71,10 +71,14 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.client.get("/").location, "/login")
 
     def test_floorplan_is_protected_and_embeddable_only_same_origin(self):
+        self.assertEqual(self.client.get("/floorplan").location, "/login")
         self.assertEqual(self.client.get("/floorplan/document").location, "/login")
         self.signin()
         dashboard = self.client.get("/")
-        self.assertIn(b'data-frame-src="/floorplan/document"', dashboard.data)
+        self.assertIn(b'href="/floorplan"', dashboard.data)
+        page = self.client.get("/floorplan")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'loading="lazy" src="/floorplan/document"', page.data)
         self.assertIn("frame-ancestors 'none'", dashboard.headers["Content-Security-Policy"])
         document = self.client.get("/floorplan/document")
         self.assertEqual(document.status_code, 200)

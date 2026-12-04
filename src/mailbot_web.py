@@ -203,6 +203,12 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 "accounts": account_states(settings),
             }
 
+    @app.get("/floorplan")
+    def floorplan_page():
+        with changes:
+            settings = settings_store.read()
+        return render_template("floorplan.html", settings=settings)
+
     @app.get("/floorplan/document")
     def floorplan_document():
         return Response(gzip.decompress(FLOORPLAN_DOCUMENT.read_bytes()), mimetype="text/html")
