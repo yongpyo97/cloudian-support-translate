@@ -2,7 +2,7 @@
 
 import fcntl
 import queue
-from collections import deque
+from collections import OrderedDict, deque
 from contextlib import contextmanager
 
 import mailbot
@@ -27,6 +27,10 @@ class BotService:
         self.messages = deque(maxlen=100)
         self.status = "설정 필요"
         self.paused = False
+        self.last_success = None
+        self.last_error = ""
+        self.account_status = {}
+        self.retranslations = OrderedDict()
         self.worker = MailWorker(engine, config, self.events)
 
     def apply(self, settings, password_for, token, codex):
@@ -35,6 +39,13 @@ class BotService:
         if not self.worker.thread.is_alive():
             raise RuntimeError("메일 처리 작업을 시작하지 못했습니다.")
         self.worker.request("apply", (settings, passwords, token, codex))
+
+    def set_retranslation(self, account, uid, state):
+        key = (account, uid)
+        self.retranslations[key] = state
+        self.retranslations.move_to_end(key)
+        if len(self.retranslations) > 200:
+            self.retranslations.popitem(last=False)
 
     def snapshot(self):
         try:
@@ -45,6 +56,18 @@ class BotService:
                     self.paused = value == "일시정지"
                 elif kind == "notice":
                     self.messages.appendleft(value)
+                elif kind == "poll-success":
+                    self.last_success = value
+                    self.last_error = ""
+                elif kind == "poll-error":
+                    self.last_error = value
+                elif kind == "account-status":
+                    account, state = value
+                    self.account_status[account] = state
+                elif kind == "account-list":
+                    self.account_status = {key: state for key, state in self.account_status.items() if key in value}
+                elif kind == "retranslation":
+                    self.set_retranslation(*value)
         except queue.Empty:
             return self.status, list(self.messages)
 

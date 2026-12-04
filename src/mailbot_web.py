@@ -27,6 +27,7 @@ import mailbot_reply
 from mailbot_codex import codex_session
 from mailbot_gui_worker import NETWORK_ERRORS, account_key
 from mailbot_imap import ImapLoginError
+from mailbot_model_api import API_CONNECTION, ModelAPI, api_base_url, api_models
 from mailbot_service import BotService, service_lock
 from mailbot_web_access import CloudflareAccess
 from mailbot_web_codex import CodexConnections, DeviceLogin
@@ -71,16 +72,30 @@ def create_app(settings_store, service, device_login, logs, *, password, session
     start_retry = 0.0
     applied = False
 
+    def model_api(settings):
+        profile = settings.get("model_api")
+        if profile:
+            return ModelAPI(profile["url"], settings_store.unseal(profile["key"], "모델 API 키를 입력하세요."))
+
     def start_saved(settings):
         nonlocal applied, start_retry
         applied = False
         start_retry = time.monotonic() + 15
         if not settings["accounts"] or not settings.get("linux_token"):
             return False
-        codex = connections.executable(connections.selected(settings))
-        if not codex_ready(codex):
-            return False
+        selection = connections.selected(settings)
         normalized, saved = runtime_settings(settings)
+        if selection == API_CONNECTION:
+            codex = model_api(settings)
+            if codex is None:
+                return False
+            normalized.update(zip(("codex_model", "reply_codex_model"), api_models(
+                settings.get("api_receive_model", ""), settings.get("api_reply_model", ""),
+            )))
+        else:
+            codex = connections.executable(selection)
+            if not codex_ready(codex):
+                return False
         if settings.get("web_paused"):
             service.worker.request("pause")
         service.apply(normalized, lambda account: settings_store.password(saved[account_key(account)]),
@@ -159,6 +174,27 @@ def create_app(settings_store, service, device_login, logs, *, password, session
     def health():
         return ("ok", 200) if service.worker.thread.is_alive() else ("worker", 503)
 
+    def account_states(settings):
+        accounts = mailbot.imap_accounts(settings) if settings["accounts"] else []
+        return [service.account_status.get(account_key(account), "") for account in accounts]
+
+    @app.template_filter("korea_time")
+    def korea_time(timestamp):
+        return datetime.fromtimestamp(timestamp, SEOUL).strftime("%m-%d %H:%M:%S KST") if timestamp else "확인 기록 없음"
+
+    @app.get("/status")
+    def worker_status():
+        with changes:
+            settings = settings_store.read()
+            status, _ = service.snapshot()
+            return {
+                "state": status,
+                "running": applied and not settings.get("web_paused"),
+                "last_success": korea_time(service.last_success),
+                "last_error": service.last_error,
+                "accounts": account_states(settings),
+            }
+
     @app.get("/")
     def dashboard():
         with changes:
@@ -178,13 +214,16 @@ def create_app(settings_store, service, device_login, logs, *, password, session
             known = {author for author, _ in members}
             allowed = mailbot_reply.parse_reply_users(settings.get("reply_allowed_users", []))
             manual = [author for author in allowed if author not in known]
-            visible = {k: v for k, v in settings.items() if k not in {"linux_token", "background_token", "accounts"}}
+            visible = {k: v for k, v in settings.items() if k not in {"linux_token", "background_token", "accounts", "model_api"}}
             return render_template("dashboard.html", settings=visible, accounts=settings["accounts"], status=status,
                                    notices=notices, chats=chats, members=members, allowed=allowed, manual=manual,
                                    device=device_login.snapshot(), log_lines=list(logs.lines.copy()), applied=applied,
                                    default_prompt=mailbot.DEFAULT_REPLY_PROMPT, reply_model=mailbot_reply.REPLY_MODEL,
                                    has_token=bool(settings.get("linux_token")), codex_connections=connections.list(),
-                                   selected_codex=connections.selected(settings))
+                                   selected_codex=connections.selected(settings), api_connection=API_CONNECTION,
+                                   api_url=settings.get("model_api", {}).get("url", ""),
+                                   last_success=service.last_success, last_error=service.last_error,
+                                   mailbox_states=account_states(settings))
 
     @app.post("/settings/<section>")
     def settings_action(section):
@@ -197,8 +236,11 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 values = {field: form.get(field, "").strip() for field in fields}
                 values["codex_model"] = values["codex_model"] or None
                 connection = form.get("codex_connection", "")
-                if connection and connection not in dict(connections.list()):
-                    raise ValueError("사용할 Codex 연결을 다시 선택하세요.")
+                if connection == API_CONNECTION and settings.get("model_api"):
+                    receive, reply = api_models(values.pop("codex_model") or "", values.pop("reply_codex_model"))
+                    settings.update(api_receive_model=receive, api_reply_model=reply)
+                elif connection and connection not in dict(connections.list()):
+                    raise ValueError("사용할 모델 연결을 다시 선택하세요.")
                 settings.update(mailbot.runtime_options(settings | values), codex_connection=connection)
                 save(settings, restart=True)
             elif section == "appearance":
@@ -209,13 +251,16 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 settings.update(ui_theme=theme, company_name=company)
                 save(settings)
             elif section == "telegram":
-                updated = telegram_from_form(form, settings)
-                token = form.get("token", "").strip() or settings_store.token(settings)
-                if not TOKEN_PATTERN.fullmatch(token):
-                    raise ValueError("BotFather에서 발급한 텔레그램 봇 토큰을 입력하세요.")
-                result = check_telegram(token, updated["telegram_chat_id"], updated["telegram_chat_mode"])
+                if form.get("action") == "test" and request.accept_mimetypes.best == "application/json":
+                    try:
+                        result = verify_telegram_form(form, settings)[2]
+                    except (ValueError, RuntimeError, OSError, URLError) as error:
+                        message = str(error) if isinstance(error, ValueError) else "텔레그램 연결에 실패했습니다. 토큰과 Chat ID를 확인하세요."
+                        return {"message": message}, 422
+                    return {"message": telegram_test_message(result)}
+                updated, token, result = verify_telegram_form(form, settings)
                 if form.get("action") == "test":
-                    flash(f"텔레그램 연결 확인 · {result.get('title') or result.get('first_name') or result['id']}")
+                    flash(telegram_test_message(result))
                     return redirect(url_for("dashboard", _anchor="telegram"))
                 if str(settings.get("telegram_group_chat_id") or "") != updated["telegram_group_chat_id"]:
                     updated["reply_allowed_users"] = []
@@ -227,17 +272,30 @@ def create_app(settings_store, service, device_login, logs, *, password, session
         flash("변경을 저장했습니다.")
         return redirect(url_for("dashboard", _anchor=section))
 
+    def verify_telegram_form(form, settings):
+        updated = telegram_from_form(form, settings)
+        token = form.get("token", "").strip() or settings_store.token(settings)
+        if not TOKEN_PATTERN.fullmatch(token):
+            raise ValueError("BotFather에서 발급한 텔레그램 봇 토큰을 입력하세요.")
+        return updated, token, check_telegram(token, updated["telegram_chat_id"], updated["telegram_chat_mode"])
+
+    def telegram_test_message(result):
+        return f"텔레그램 연결 확인 · {result.get('title') or result.get('first_name') or result['id']}"
+
     @app.post("/telegram/discover")
     def discover():
         with changes:
             settings = settings_store.read()
             token = request.form.get("token", "").strip() or settings_store.token(settings)
             if not TOKEN_PATTERN.fullmatch(token):
+                if request.accept_mimetypes.best == "application/json":
+                    return {"message": "텔레그램 봇 토큰을 입력하세요."}, 422
                 raise ValueError("텔레그램 봇 토큰을 입력하세요.")
             if applied and not settings.get("web_paused") and settings.get("linux_token") and (
                 token == settings_store.token(settings)
             ):
-                flash("최근에 확인된 채팅을 표시합니다.")
+                if request.accept_mimetypes.best != "application/json":
+                    flash("최근에 확인된 채팅을 표시합니다.")
             else:
                 updates = mailbot.telegram(token, "getUpdates",
                                            allowed_updates=["message", "channel_post", "my_chat_member"])
@@ -253,7 +311,16 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                         chats = database.execute(
                             "SELECT chat, name, kind FROM telegram_known_chats WHERE scope=? ORDER BY name", (scope,),
                         ).fetchall()
-                    return render_template("chats.html", chats=chats)
+                    if request.accept_mimetypes.best != "application/json":
+                        return render_template("chats.html", chats=chats)
+            if request.accept_mimetypes.best == "application/json":
+                with closing(mailbot.open_state(config)) as database:
+                    chats = database.execute(
+                        "SELECT chat, name, kind FROM telegram_known_chats WHERE scope=? ORDER BY name",
+                        (mailbot_reply.scope_for(token),),
+                    ).fetchall()
+                return {"chats": [dict(id=str(chat), name=name, kind=kind) for chat, name, kind in chats
+                                  if kind in ("private", "group", "supergroup")]}
         return redirect(url_for("dashboard", _anchor="telegram"))
 
     def get_account(settings, index):
@@ -333,12 +400,17 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                     raise ValueError("메일 UID와 봇 실행 상태를 확인하세요.")
                 key = mailbot.mailbox_key(settings | account)
                 with closing(mailbot.open_state(config)) as database, database:
-                    database.execute("INSERT OR IGNORE INTO manual_retranslation VALUES (?, ?, ?, NULL)",
-                                     (key, uid, validity))
-                normalized = mailbot.imap_accounts({"accounts": [account]})[0]
-                service.worker.request("retranslate", (account_key(normalized), uid, validity))
+                    queued = database.execute("INSERT OR IGNORE INTO manual_retranslation VALUES (?, ?, ?, NULL)",
+                                              (key, uid, validity)).rowcount
+                if queued:
+                    normalized = mailbot.imap_accounts({"accounts": [account]})[0]
+                    key = account_key(normalized)
+                    service.snapshot()
+                    service.set_retranslation(key, uid, "대기 중")
+                    service.worker.request("retranslate", (key, uid, validity))
                 flash(f"메일 UID {uid} 재번역을 요청했습니다.")
-                return redirect(url_for("uid_directory", index=index, source="saved"))
+                return redirect(url_for("uid_directory", index=index, source=request.args.get("source", "inbox"),
+                                        q=request.args.get("q", ""), before=request.args.get("before", ""), job=uid))
             source = request.args.get("source", "inbox")
             raw_cursor = request.args.get("before", "")
             before = tuple(map(int, raw_cursor.split(","))) if raw_cursor else None
@@ -356,8 +428,28 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 date = datetime.fromtimestamp(received, SEOUL).strftime("%Y-%m-%d %H:%M:%S") if received else "—"
                 if query.casefold() in f"{subject} {uid} {date}".casefold():
                     results.append((uid, validity, date, subject))
+            job = request.args.get("job", type=int)
+            job_url = url_for("retranslation_status", index=index, uid=job) if job and 1 <= job <= 4294967295 else ""
             return render_template("uid.html", account=account, index=index, rows=results, source=source,
+                                   job_url=job_url,
                                    next_page=",".join(map(str, next_page)) if next_page else "", query=query, applied=applied and not settings.get("web_paused"))
+
+    @app.get("/accounts/<int:index>/uid/<int:uid>/status")
+    def retranslation_status(index, uid):
+        with changes:
+            settings = settings_store.read()
+            account = get_account(settings, index)
+            normalized = mailbot.imap_accounts({"accounts": [account]})[0]
+            service.snapshot()
+            state = service.retranslations.get((account_key(normalized), uid))
+            with closing(mailbot.open_state(config)) as database:
+                pending = settings.get("telegram_chat_id") and database.execute(
+                    "SELECT 1 FROM manual_retranslation WHERE mailbox=? AND uid=?",
+                    (mailbot.mailbox_key(settings | account), uid),
+                ).fetchone()
+            if state is None:
+                state = "대기 중" if pending else "확인 가능한 최근 작업 기록 없음"
+            return {"uid": uid, "state": state, "pending": bool(pending) or state == "재번역 중"}
 
     @app.get("/codex/device")
     def device_status():
@@ -366,14 +458,62 @@ def create_app(settings_store, service, device_login, logs, *, password, session
     @app.get("/codex")
     def codex_info():
         connection = request.args.get("connection")
-        if connection is None:
-            with changes:
-                connection = connections.selected(settings_store.read())
+        with changes:
+            settings = settings_store.read()
+            if connection is None:
+                connection = connections.selected(settings)
+            api = model_api(settings) if connection == API_CONNECTION else None
+        if api:
+            try:
+                models = [{"id": model} for model in api.models()]
+                return {"models": models, "message": f"모델 API · {len(models)}개 모델"}
+            except RuntimeError as error:
+                return {"models": [], "message": f"{error} · 모델 ID를 직접 입력할 수 있습니다."}, 502
         codex = connections.executable(connection)
         if codex is None:
             return {"models": [], "account": None, "limits": None, "device": device_login.snapshot()}
         models, account, limits = mailbot.read_codex_info(codex, include_account=True)
         return {"models": models, "account": account, "limits": limits, "device": device_login.snapshot()}
+
+    @app.post("/model-api")
+    def configure_model_api():
+        form = request.form
+        action = form.get("action")
+        if action not in {"save", "test", "remove"}:
+            abort(400)
+        with changes:
+            settings = settings_store.read()
+            profile = settings.get("model_api", {})
+            if action == "remove":
+                if connections.selected(settings) == API_CONNECTION:
+                    raise ValueError("다른 모델 연결을 선택해 저장한 뒤 API 연결을 삭제하세요.")
+                for field in ("model_api", "api_receive_model", "api_reply_model"):
+                    settings.pop(field, None)
+                save(settings)
+                flash("모델 API 연결을 삭제했습니다.")
+            else:
+                try:
+                    base = api_base_url(form.get("base_url", ""))
+                    key = form.get("api_key", "").strip()
+                    if not key and base == profile.get("url"):
+                        key = settings_store.unseal(profile["key"], "API 키를 입력하세요.")
+                    if not re.fullmatch(r"[!-~]{1,2048}", key):
+                        raise ValueError("연결할 API의 키를 입력하세요. URL을 바꾸면 새 API 키가 필요합니다.")
+                except ValueError as error:
+                    if action == "test":
+                        return {"message": str(error)}, 422
+                    raise
+                if action == "save":
+                    settings["model_api"] = {"url": base, "key": settings_store.seal(key)}
+                    save(settings, restart=connections.selected(settings) == API_CONNECTION)
+                    flash("모델 API를 저장했습니다. 사용할 연결에서 선택할 수 있습니다.")
+        if action == "test":
+            try:
+                count = len(ModelAPI(base, key).models())
+                return {"message": f"모델 API 연결 확인 · {count}개 모델"}
+            except RuntimeError as error:
+                return {"message": str(error)}, 422
+        return redirect(url_for("dashboard", _anchor="translation"))
 
     @app.post("/codex/login")
     def connect_codex():

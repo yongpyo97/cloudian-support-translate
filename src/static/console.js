@@ -65,32 +65,180 @@ function quotaLine(limit) {
 const refreshCodex = document.getElementById("refresh-codex");
 const selectedCodex = document.getElementById("codex-connection");
 
-async function loadCodexDetails() {
-  const button = refreshCodex;
-  const info = document.getElementById("codex-info");
-  button.disabled = true;
-  try {
-    const connection = new URLSearchParams({connection: selectedCodex.value});
-    const response = await fetch("/codex?" + connection);
-    if (!response.ok || response.redirected) throw new Error();
-    const data = await response.json();
-    const models = document.getElementById("codex-models");
-    models.replaceChildren();
-    for (const model of data.models) {
+const modelFields = [...document.querySelectorAll(".model-field")].map((field) => ({
+  select: field.querySelector("select"),
+  input: field.querySelector("input"),
+  label: field.querySelector(".model-custom-label"),
+  allowDefault: field.dataset.default === "yes",
+  values: {codex: field.dataset.codex, api: field.dataset.api},
+}));
+const customModel = "_custom";
+let modelType = selectedCodex?.value === selectedCodex?.dataset.api ? "api" : "codex";
+let modelRequest;
+
+function renderModels(models) {
+  for (const { select, input, label, allowDefault, values } of modelFields) {
+    const value = values[modelType];
+    const previousCustom = select.value === customModel && !input.hidden;
+    select.replaceChildren();
+    if (allowDefault && modelType === "codex") select.append(new Option("Codex 기본 모델", ""));
+    const ids = new Set();
+    for (const model of models) {
       const id = model.model || model.id;
-      if (id) models.append(new Option(model.displayName || id, id));
+      if (!id || ids.has(id)) continue;
+      select.append(new Option(model.displayName && model.displayName !== id ? model.displayName + " · " + id : id, id));
+      ids.add(id);
     }
-    const account = data.account?.account;
-    const summary = account?.email || account?.type || "Codex 계정 연결 필요";
-    let windows = "";
-    if (data.limits) windows = quotaLine(data.limits);
-    info.textContent = windows ? summary + " · " + windows : summary;
-    renderDevice(data.device);
-  } catch {
-    info.textContent = "Codex 정보를 불러오지 못했습니다.";
-  } finally {
-    button.disabled = false;
+    if (value && !ids.has(value) && !previousCustom) select.append(new Option(value, value));
+    select.append(new Option("모델 ID 직접 입력", customModel));
+    select.value = previousCustom || (!value && (!allowDefault || modelType === "api")) ? customModel : value;
+    select.hidden = false;
+    input.hidden = select.value !== customModel;
+    input.required = !input.hidden;
+    input.value = value;
+    label.hidden = input.hidden;
   }
 }
-refreshCodex?.addEventListener("click", loadCodexDetails);
-selectedCodex?.addEventListener("change", loadCodexDetails);
+
+for (const field of modelFields) {
+  field.select.addEventListener("change", () => {
+    if (field.select.value !== customModel) field.values[modelType] = field.select.value;
+    field.input.hidden = field.select.value !== customModel;
+    field.input.required = !field.input.hidden;
+    field.label.hidden = field.input.hidden;
+    field.input.value = field.values[modelType];
+    if (!field.input.hidden) field.input.focus();
+  });
+  field.input.addEventListener("input", () => { field.values[modelType] = field.input.value; });
+}
+
+async function loadCodexDetails() {
+  modelRequest?.abort();
+  if (!selectedCodex.value) {
+    document.getElementById("codex-info").textContent = "";
+    refreshCodex.disabled = false;
+    return;
+  }
+  const pending = new AbortController();
+  modelRequest = pending;
+  const info = document.getElementById("codex-info");
+  refreshCodex.disabled = true;
+  info.textContent = "모델 목록을 불러오는 중입니다.";
+  try {
+    const connection = new URLSearchParams({connection: selectedCodex.value});
+    const response = await fetch("/codex?" + connection, {signal: pending.signal});
+    if (response.redirected || !response.headers.get("content-type")?.includes("application/json")) throw new Error();
+    const data = await response.json();
+    if (pending.signal.aborted) return;
+    if (!response.ok && !data.message) throw new Error();
+    renderModels(data.models || []);
+    const account = data.account?.account;
+    const summary = data.message || account?.email || account?.type || "Codex 모델 목록";
+    const windows = data.limits ? quotaLine(data.limits) : "";
+    info.textContent = windows ? summary + " · " + windows : summary;
+    if (data.device) renderDevice(data.device);
+  } catch {
+    if (!pending.signal.aborted) info.textContent = "모델 목록을 가져오지 못했습니다. 모델 ID를 직접 입력할 수 있습니다.";
+  } finally {
+    if (modelRequest === pending) refreshCodex.disabled = false;
+  }
+}
+
+if (selectedCodex) {
+  renderModels([]);
+  loadCodexDetails();
+  refreshCodex.addEventListener("click", loadCodexDetails);
+  selectedCodex.addEventListener("change", () => {
+    const nextType = selectedCodex.value === selectedCodex.dataset.api ? "api" : "codex";
+    if (nextType !== modelType) for (const field of modelFields) field.input.hidden = true;
+    modelType = nextType;
+    renderModels([]);
+    loadCodexDetails();
+  });
+}
+
+const telegramMode = document.getElementById("telegram-mode");
+function showTelegramTarget() {
+  if (!telegramMode) return;
+  document.getElementById("private-chat").closest("label").hidden = telegramMode.value !== "private";
+  document.getElementById("group-chat").closest("label").hidden = telegramMode.value !== "group";
+}
+telegramMode?.addEventListener("change", showTelegramTarget);
+knownChat?.addEventListener("change", showTelegramTarget);
+showTelegramTarget();
+
+for (const form of document.querySelectorAll("[data-test-action]")) {
+  form.addEventListener("submit", async (event) => {
+    const button = event.submitter;
+    if (!button || !("inlineAction" in button.dataset)) return;
+    event.preventDefault();
+    const result = form.querySelector(".inline-result");
+    const data = new FormData(form);
+    if (button.name) data.set(button.name, button.value);
+    button.disabled = true;
+    result.dataset.error = "false";
+    result.textContent = "확인 중입니다.";
+    try {
+      const response = await fetch(button.getAttribute("formaction") || form.getAttribute("action"), {
+        method: "POST",
+        headers: {Accept: "application/json"},
+        body: new URLSearchParams(data),
+      });
+      if (response.redirected || !response.headers.get("content-type")?.includes("application/json")) throw new Error();
+      const payload = await response.json();
+      result.dataset.error = String(!response.ok);
+      result.textContent = payload.message || "";
+      if (response.ok && payload.chats) {
+        knownChat.replaceChildren(new Option("채팅 선택", ""));
+        for (const chat of payload.chats) {
+          const option = new Option(chat.name + " · " + chat.id, chat.id);
+          option.dataset.kind = chat.kind;
+          knownChat.append(option);
+        }
+        document.getElementById("known-chat-field").hidden = payload.chats.length === 0;
+        result.textContent = payload.chats.length ? "발견한 채팅을 선택하세요." : "채팅을 찾지 못했습니다. 봇에게 /myid를 보낸 뒤 다시 찾으세요.";
+      }
+    } catch {
+      result.dataset.error = "true";
+      result.textContent = "연결을 확인하지 못했습니다. 입력값을 확인한 뒤 다시 시도하세요.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+const overview = document.getElementById("overview");
+async function refreshStatus() {
+  try {
+    const response = await fetch(overview.dataset.statusUrl);
+    if (!response.ok || response.redirected) return;
+    const status = await response.json();
+    document.getElementById("worker-state").textContent = status.state;
+    document.getElementById("last-mail-check").textContent = status.last_success;
+    document.getElementById("last-mail-error").textContent = status.last_error || "없음";
+    const form = document.getElementById("worker-action");
+    form.action = status.running ? form.dataset.pause : form.dataset.resume;
+    form.querySelector("button").textContent = status.running ? "일시정지" : "시작·재개";
+    document.querySelectorAll("[data-mailbox-state]").forEach((item, index) => {
+      item.textContent = status.accounts[index] || item.dataset.default;
+    });
+  } catch {
+    // Keep the most recent visible status if a refresh fails.
+  }
+}
+if (overview) setInterval(refreshStatus, 8000);
+
+const retranslation = document.getElementById("retranslation-status");
+async function refreshRetranslation() {
+  try {
+    const response = await fetch(retranslation.dataset.url);
+    if (!response.ok || response.redirected) throw new Error();
+    const job = await response.json();
+    retranslation.textContent = "UID " + job.uid + " · " + job.state;
+    if (job.pending) setTimeout(refreshRetranslation, 3000);
+  } catch {
+    retranslation.textContent = "재번역 상태를 확인하지 못했습니다.";
+    setTimeout(refreshRetranslation, 8000);
+  }
+}
+if (retranslation) refreshRetranslation();

@@ -13,7 +13,9 @@ try:
     import jwt
     from cryptography.fernet import Fernet
     from cryptography.hazmat.primitives.asymmetric import rsa
+    from mailbot_codex import prepare_reply, translate
     from mailbot_imap import ImapLoginError
+    from mailbot_model_api import ModelAPI
     from mailbot_service import BotService, service_lock
     from mailbot_web import LogBuffer, create_app
     from mailbot_web_access import CloudflareAccess
@@ -86,6 +88,52 @@ class WebTest(unittest.TestCase):
             self.assertEqual(self.client.post("/settings/telegram", data=telegram).status_code, 302)
         self.assertEqual(self.store.token(self.store.read()), token)
         self.assertNotIn(token.encode(), self.client.get("/").data)
+
+    def test_telegram_inline_test_does_not_save_credentials_or_target(self):
+        csrf = self.signin()
+        data = {"csrf": csrf, "action": "test", "token": "123456789:temporary-test-token",
+                "telegram_chat_mode": "private", "telegram_private_chat_id": "2002"}
+        with patch("mailbot_web.check_telegram", return_value={"id": 2002}) as check:
+            response = self.client.post("/settings/telegram", data=data, headers={"Accept": "application/json"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("2002", response.json["message"])
+        check.assert_called_once_with(data["token"], 2002, "private")
+        self.assertNotIn("linux_token", self.store.read())
+        self.assertNotIn("telegram_private_chat_id", self.store.read())
+
+    def test_compatible_model_api_keeps_codex_models_and_uses_separate_models(self):
+        csrf = self.signin()
+        self.store.write(self.store.read() | {"codex_model": "codex-receive", "reply_codex_model": "codex-reply"})
+        api_form = {"csrf": csrf, "action": "save", "base_url": "https://models.example.test/v1",
+                    "api_key": "temporary-secret-api-key"}
+        self.assertEqual(self.client.post("/model-api", data=api_form).status_code, 302)
+        self.assertNotIn(api_form["api_key"], self.store.path.read_text())
+        self.assertNotIn(api_form["api_key"].encode(), self.client.get("/").data)
+        self.assertEqual(self.client.post("/model-api", data=api_form | {
+            "base_url": "https://different.example.test/v1", "api_key": "",
+        }).status_code, 400)
+        with patch.object(ModelAPI, "models", return_value=["provider/one"]) as models:
+            self.assertEqual(self.client.get("/codex?connection=model-api").json["models"], [{"id": "provider/one"}])
+            models.assert_called_once()
+        data = {"csrf": csrf, "codex_connection": "model-api", "language": "한국어", "poll_seconds": "60",
+                "codex_model": "provider/one", "reply_codex_model": "provider/two"}
+        self.assertEqual(self.client.post("/settings/translation", data=data).status_code, 302)
+        saved = self.store.read()
+        self.assertEqual((saved["codex_model"], saved["reply_codex_model"]), ("codex-receive", "codex-reply"))
+        self.assertEqual((saved["api_receive_model"], saved["api_reply_model"]), ("provider/one", "provider/two"))
+        self.assertEqual(self.client.post("/model-api", data={"csrf": csrf, "action": "remove"}).status_code, 400)
+
+        api = ModelAPI(api_form["base_url"], api_form["api_key"])
+        outputs = [{"choices": [{"message": {"content": "번역문"}}]}, {"choices": [{"message": {
+            "content": '{"polished_korean":"정리","english":"English","back_translation":"역번역"}',
+        }}]}]
+        with patch.object(ModelAPI, "request", side_effect=outputs) as ask:
+            self.assertEqual(translate(api, "subject", "body", "한국어", model=saved["api_receive_model"]), "번역문")
+            self.assertEqual(prepare_reply(api, "subject", "body", model=saved["api_reply_model"], custom_prompt=""),
+                             ("정리", "English", "역번역"))
+        self.assertEqual([call.args[0] for call in ask.call_args_list], ["/chat/completions"] * 2)
+        self.assertEqual([call.kwargs["payload"]["model"] for call in ask.call_args_list],
+                         ["provider/one", "provider/two"])
 
     def test_imap_rejection_renders_account_form_without_saving_password(self):
         csrf = self.signin()

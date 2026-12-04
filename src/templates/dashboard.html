@@ -1,30 +1,80 @@
 {% extends "base.html" %}
 {% block main %}
-<div class="heading">
-  <div><h1>{{ settings.get('company_name') or '메일 번역 관리' }}</h1><p class="status">{{ status }}</p></div>
-  <form action="{{ url_for('worker_action', action='resume' if settings.get('web_paused') or not applied else 'pause') }}" method="post">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button>{{ '시작·재개' if settings.get('web_paused') or not applied else '일시정지' }}</button>
-  </form>
-</div>
-{% if notices %}<p class="notice" role="status">{{ notices[0] }}</p>{% endif %}
+<section id="overview" data-status-url="{{ url_for('worker_status') }}">
+  <div class="heading">
+    <div><h1>{{ settings.get('company_name') or '메일 번역 관리' }}</h1></div>
+    <form id="worker-action" action="{{ url_for('worker_action', action='resume' if settings.get('web_paused') or not applied else 'pause') }}" method="post"
+          data-resume="{{ url_for('worker_action', action='resume') }}" data-pause="{{ url_for('worker_action', action='pause') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>{{ '시작·재개' if settings.get('web_paused') or not applied else '일시정지' }}</button>
+    </form>
+  </div>
+  <dl class="overview">
+    <div><dt>실행 상태</dt><dd id="worker-state">{{ status }}</dd></div>
+    <div><dt>마지막 메일 확인 성공</dt><dd id="last-mail-check">{{ last_success|korea_time }}</dd></div>
+    <div><dt>최근 오류</dt><dd id="last-mail-error">{{ last_error or '없음' }}</dd></div>
+  </dl>
+  {% if notices %}<p class="muted">{{ notices[0] }}</p>{% endif %}
+</section>
 <section id="accounts">
   <div class="section-head"><h2>메일 계정</h2><a class="button primary" href="{{ url_for('account_editor', index=accounts|length) }}">계정 추가</a></div>
   {% if accounts %}
-  <div class="scroll"><table>
-    <thead><tr><th scope="col">이메일</th><th scope="col">IMAP</th><th scope="col">메일함</th><th scope="col">비밀번호</th><th scope="col">관리</th></tr></thead>
-    <tbody>{% for account in accounts %}<tr>
-      <td>{{ account.imap_user }}</td><td>{{ account.imap_host }}:{{ account.imap_port|default(993) }}</td>
-      <td>{{ account.mailbox|default('INBOX') }}</td><td>{{ '등록됨' if account.linux_password else '등록 필요' }}</td>
-      <td class="actions"><a href="{{ url_for('account_editor', index=loop.index0) }}">수정</a><a href="{{ url_for('uid_directory', index=loop.index0) }}">UID 조회·재번역</a></td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+  <ul class="mailboxes">
+    {% for account in accounts %}
+    <li>
+      <div class="mailbox-title">
+        <strong>{{ account.imap_user }}</strong>
+        <small>{{ account.mailbox|default('INBOX') }} · {{ account.imap_host }}:{{ account.imap_port|default(993) }}</small>
+      </div>
+      <div class="mailbox-state">
+        <span data-mailbox-state data-default="{{ '확인 대기' if account.linux_password else '비밀번호 필요' }}">{{ mailbox_states[loop.index0] or ('확인 대기' if account.linux_password else '비밀번호 필요') }}</span>
+        <small>{{ 'SMTP 설정됨' if account.smtp_host else 'SMTP 미설정' }}</small>
+      </div>
+      <div class="actions"><a class="button" href="{{ url_for('uid_directory', index=loop.index0) }}">메일 조회·재번역</a><a class="button" href="{{ url_for('account_editor', index=loop.index0) }}">수정</a></div>
+    </li>
+    {% endfor %}
+  </ul>
   {% else %}<p class="muted">저장된 이메일 계정이 없습니다.</p>{% endif %}
 </section>
 <div class="columns">
 <section id="translation">
-  <div class="section-head"><h2>Codex 번역</h2><button type="button" id="refresh-codex">모델·사용량 새로고침</button></div>
+  <div class="section-head"><h2>번역 모델</h2><button type="button" id="refresh-codex">모델·사용량 새로고침</button></div>
   <div id="codex-info" aria-live="polite"></div>
+  <form method="post" action="{{ url_for('settings_action', section='translation') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>사용할 모델 연결
+      <select id="codex-connection" name="codex_connection" data-api="{{ api_connection }}">
+        <option value="">선택 안 함</option>
+        {% for connection, label in codex_connections %}<option value="{{ connection }}" {{ 'selected' if selected_codex == connection }}>{{ label }}</option>{% endfor %}
+        {% if api_url %}<option value="{{ api_connection }}" {{ 'selected' if selected_codex == api_connection }}>모델 API · {{ api_url }}</option>{% endif %}
+      </select>
+    </label>
+    <div class="fields">
+      {% for name, label, codex, api in (
+        ('codex_model', '수신 메일 모델', settings.get('codex_model') or '', settings.get('api_receive_model', '')),
+        ('reply_codex_model', '회신 메일 모델', settings.get('reply_codex_model', reply_model), settings.get('api_reply_model', ''))
+      ) %}
+      <div class="model-field" data-codex="{{ codex }}" data-api="{{ api }}" data-default="{{ 'yes' if name == 'codex_model' else 'no' }}">
+        <label for="{{ name }}-select">{{ label }}</label>
+        <select id="{{ name }}-select" hidden></select>
+        <label for="{{ name }}-input" class="model-custom-label" hidden>직접 입력할 {{ label }} ID</label>
+        <input id="{{ name }}-input" name="{{ name }}" aria-label="{{ label }} ID" value="{{ api if selected_codex == api_connection else codex }}" maxlength="200">
+      </div>
+      {% endfor %}
+      <label>번역 언어<input name="language" list="language-options" value="{{ settings.get('language', '한국어') }}" required></label>
+      <datalist id="language-options"><option value="자동 (한↔영)"><option value="한국어"><option value="영어"><option value="일본어"></datalist>
+      <label>메일 확인 간격(초)<input type="number" min="1" max="86400" name="poll_seconds" value="{{ settings.get('poll_seconds', 60) }}" required></label>
+    </div>
+    <details><summary>번역·회신 프롬프트와 서식</summary>
+      <label>공통 번역 프롬프트<textarea name="global_translation_prompt" maxlength="8000">{{ settings.get('global_translation_prompt', '') }}</textarea></label>
+      <label>회신 프롬프트<textarea name="reply_translation_prompt" maxlength="8000">{{ settings.get('reply_translation_prompt', default_prompt) }}</textarea></label>
+      <label>인사말<input name="reply_greeting" maxlength="120" value="{{ settings.get('reply_greeting', '') }}"></label>
+      <label>서명<textarea name="reply_signature" maxlength="500">{{ settings.get('reply_signature', '') }}</textarea></label>
+    </details>
+    <button class="primary">번역 설정 저장</button>
+  </form>
+  <details {% if device.active %}open{% endif %}>
+    <summary>Codex 계정 관리</summary>
   <form method="post" action="{{ url_for('connect_codex') }}" class="connection">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if device.active %}
@@ -59,34 +109,26 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <form method="post" action="{{ url_for('settings_action', section='translation') }}">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>사용할 Codex 연결
-      <select id="codex-connection" name="codex_connection">
-        <option value="">선택 안 함</option>
-        {% for connection, label in codex_connections %}<option value="{{ connection }}" {{ 'selected' if selected_codex == connection }}>{{ label }}</option>{% endfor %}
-      </select>
-    </label>
-    <div class="fields">
-      <label>수신 메일 모델<input name="codex_model" list="codex-models" value="{{ settings.get('codex_model') or '' }}" placeholder="Codex 기본 모델"></label>
-      <label>회신 메일 모델<input name="reply_codex_model" list="codex-models" value="{{ settings.get('reply_codex_model', reply_model) }}" required></label>
-      <datalist id="codex-models"></datalist>
-      <label>번역 언어<input name="language" list="language-options" value="{{ settings.get('language', '한국어') }}" required></label>
-      <datalist id="language-options"><option value="자동 (한↔영)"><option value="한국어"><option value="영어"><option value="일본어"></datalist>
-      <label>메일 확인 간격(초)<input type="number" min="1" max="86400" name="poll_seconds" value="{{ settings.get('poll_seconds', 60) }}" required></label>
-    </div>
-    <details><summary>번역·회신 프롬프트와 서식</summary>
-      <label>공통 번역 프롬프트<textarea name="global_translation_prompt" maxlength="8000">{{ settings.get('global_translation_prompt', '') }}</textarea></label>
-      <label>회신 프롬프트<textarea name="reply_translation_prompt" maxlength="8000">{{ settings.get('reply_translation_prompt', default_prompt) }}</textarea></label>
-      <label>인사말<input name="reply_greeting" maxlength="120" value="{{ settings.get('reply_greeting', '') }}"></label>
-      <label>서명<textarea name="reply_signature" maxlength="500">{{ settings.get('reply_signature', '') }}</textarea></label>
-    </details>
-    <button class="primary">번역 설정 저장</button>
-  </form>
+  </details>
+  <details id="model-api">
+    <summary>외부 모델 API 설정{% if api_url %} · 등록됨{% endif %}</summary>
+    <form method="post" action="{{ url_for('configure_model_api') }}" data-test-action>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>API 기본 URL<input type="url" name="base_url" value="{{ api_url }}" placeholder="https://api.openai.com/v1" maxlength="500" required></label>
+      <label>API 키<input type="password" name="api_key" autocomplete="new-password" maxlength="2048" {% if api_url %}placeholder="같은 URL에서 공란이면 기존 키 사용"{% else %}required{% endif %}></label>
+      <p class="muted">OpenAI 호환 Chat Completions API의 기본 URL을 입력하세요. 이 연결을 선택하면 메일 번역에 해당 API를 사용합니다.</p>
+      <div class="actions">
+        <button class="primary" name="action" value="save">API 연결 저장</button>
+        <button name="action" value="test" data-inline-action>연결 테스트</button>
+        {% if api_url and selected_codex != api_connection %}<button name="action" value="remove" formnovalidate data-confirm="저장한 모델 API 연결을 삭제할까요?">API 연결 삭제</button>{% endif %}
+      </div>
+      <p class="inline-result" role="status"></p>
+    </form>
+  </details>
 </section>
 <section id="telegram">
   <h2>텔레그램</h2>
-  <form method="post" action="{{ url_for('settings_action', section='telegram') }}">
+  <form method="post" action="{{ url_for('settings_action', section='telegram') }}" data-test-action>
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>봇 토큰<input type="password" name="token" autocomplete="new-password" placeholder="{{ '공란이면 기존 토큰 사용' if has_token else 'BotFather 봇 토큰' }}"></label>
     {% set mode = settings.get('telegram_chat_mode', 'private') %}
@@ -95,9 +137,7 @@
       <label>개인 Chat ID<input name="telegram_private_chat_id" id="private-chat" value="{{ settings.get('telegram_private_chat_id', '') }}"></label>
       <label>그룹 Chat ID<input name="telegram_group_chat_id" id="group-chat" value="{{ settings.get('telegram_group_chat_id', '') }}"></label>
     </div>
-    {% if chats %}
-    <label>발견한 채팅<select id="known-chat"><option value="">채팅 선택</option>{% for id, name, kind in chats if kind in ('private', 'group', 'supergroup') %}<option value="{{ id }}" data-kind="{{ kind }}">{{ name }} · {{ id }}</option>{% endfor %}</select></label>
-    {% endif %}
+    <label id="known-chat-field" {% if not chats %}hidden{% endif %}>발견한 채팅<select id="known-chat"><option value="">채팅 선택</option>{% for id, name, kind in chats if kind in ('private', 'group', 'supergroup') %}<option value="{{ id }}" data-kind="{{ kind }}">{{ name }} · {{ id }}</option>{% endfor %}</select></label>
     <details><summary>그룹 회신 허용 사용자</summary>
       {% for author, name in members %}<label class="check"><input name="known_users" value="{{ author }}" type="checkbox" {{ 'checked' if author in allowed }}> {{ name }} · {{ author }}</label>{% endfor %}
       <label>추가 사용자 ID<input name="reply_allowed_users" value="{{ manual|join(', ') }}" placeholder="쉼표로 구분"></label>
@@ -105,9 +145,10 @@
     </details>
     <div class="actions">
       <button class="primary">텔레그램 설정 저장</button>
-      <button name="action" value="test">연결 테스트</button>
-      <button formaction="{{ url_for('discover') }}">채팅 찾기</button>
+      <button name="action" value="test" data-inline-action>연결 테스트</button>
+      <button formaction="{{ url_for('discover') }}" data-inline-action data-discover>채팅 찾기</button>
     </div>
+    <p class="inline-result" role="status"></p>
   </form>
 </section>
 </div>

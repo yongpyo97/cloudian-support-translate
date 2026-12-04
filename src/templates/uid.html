@@ -7,12 +7,14 @@
     <label>조회할 메일<select name="source"><option value="inbox">받은편지함</option><option value="saved" {{ 'selected' if source == 'saved' }}>저장된 UID</option></select></label>
     <label>검색<input name="q" value="{{ query }}" placeholder="제목, 케이스 번호, UID"></label><button>조회</button>
   </form>
+  <p class="muted">검색은 현재 페이지에 표시된 메일에 적용됩니다.</p>
+  {% if job_url %}<p class="notice" id="retranslation-status" data-url="{{ job_url }}" role="status">재번역 상태 확인 중</p>{% endif %}
   <div class="scroll"><table>
     <thead><tr><th scope="col">수신 시각(KST)</th><th scope="col">제목</th><th scope="col">UID</th><th scope="col">작업</th></tr></thead>
     <tbody>{% for uid, validity, date, subject in rows %}<tr><td>{{ date }}</td><td>{{ subject }}</td><td>{{ uid }}</td><td class="actions">
       <button type="button" data-copy="{{ uid }}">복사</button>
       {% if applied %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ uid }}"><input type="hidden" name="validity" value="{{ validity }}"><input type="hidden" name="account_identity" value="{{ identity(account) }}"><button>재번역</button></form>{% endif %}
-    </td></tr>{% else %}<tr><td colspan="4">표시할 메일이 없습니다.</td></tr>{% endfor %}</tbody>
+    </td></tr>{% else %}<tr><td colspan="4">{{ '현재 페이지에 검색 결과가 없습니다.' if query else '표시할 메일이 없습니다.' }}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if applied %}
   <form method="post" class="actions">

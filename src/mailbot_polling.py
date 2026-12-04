@@ -119,7 +119,7 @@ def poll(settings, password, token, codex, database, *, unread=False, include_un
 
 
 def poll_accounts(accounts, token, codex, database, *, unread=False, retranslate=None,
-                  retranslate_validity=None, interrupted=None, interactive=False):
+                  retranslate_validity=None, interrupted=None, interactive=False, account_status=None):
     accounts = tuple(accounts)
     with ExitStack() as stack:
         mailboxes = []
@@ -142,6 +142,8 @@ def poll_accounts(accounts, token, codex, database, *, unread=False, retranslate
                 if retranslate is not None:
                     raise
                 account_errors.append(error)
+                if account_status:
+                    account_status(settings, "메일함 확인 실패")
                 continue
             if retranslate_validity is not None and validity != retranslate_validity:
                 if interactive:
@@ -214,6 +216,9 @@ def poll_accounts(accounts, token, codex, database, *, unread=False, retranslate
                             "UPDATE cursor SET uid = MAX(uid, ?) WHERE mailbox = ? AND validity = ?",
                             (max(received), key, validity),
                         )
+        if account_status:
+            for settings, _, key, _, _ in mailboxes:
+                account_status(settings, "메일 처리 오류" if key in failed_keys else "수신 연결 확인")
         if account_errors:
             raise account_errors[0]
 

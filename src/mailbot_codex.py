@@ -12,6 +12,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, ContextManager
 
+from mailbot_model_api import ModelAPI
+
 
 def chunks(text, size):
     while len(text) > size:
@@ -64,6 +66,8 @@ def translate(codex, subject, body, language, *, previous_reply="", model=None, 
 
 
 def codex_translation(codex, prompt, model, *, schema=None):
+    if isinstance(codex, ModelAPI):
+        return codex.complete(prompt, model, schema)
     model_args = ["--model", model] if model else []
     with codex_session(codex) as (executable, env), tempfile.TemporaryDirectory(prefix="mailbot-") as directory:
         env["PYTHONIOENCODING"] = "utf-8"
