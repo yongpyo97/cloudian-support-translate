@@ -1,5 +1,6 @@
 """Authenticated administration for the Linux Docker service."""
 
+import gzip
 import hmac
 import imaplib
 import logging
@@ -19,7 +20,7 @@ from pathlib import Path
 from urllib.error import URLError
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, g, redirect, render_template, request, session, url_for
 from waitress import create_server
 
 import mailbot
@@ -36,6 +37,7 @@ from mailbot_web_settings import Settings, account_from_form, check_telegram, ru
 
 TOKEN_PATTERN = re.compile(r"[0-9]+:[A-Za-z0-9_-]+")
 SEOUL = ZoneInfo("Asia/Seoul")
+FLOORPLAN_DOCUMENT = Path(__file__).with_name("resources") / "cloudian-floorplan.html.gz"
 
 
 class LogBuffer(logging.Handler):
@@ -144,6 +146,12 @@ def create_app(settings_store, service, device_login, logs, *, password, session
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
+        if request.endpoint == "floorplan_document" and response.status_code == 200:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                "img-src data:; font-src data:; worker-src blob:; frame-ancestors 'self'; "
+                "base-uri 'none'; form-action 'none'; sandbox allow-scripts"
+            )
         return response
 
     @app.context_processor
@@ -194,6 +202,10 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 "last_error": service.last_error,
                 "accounts": account_states(settings),
             }
+
+    @app.get("/floorplan/document")
+    def floorplan_document():
+        return Response(gzip.decompress(FLOORPLAN_DOCUMENT.read_bytes()), mimetype="text/html")
 
     @app.get("/")
     def dashboard():

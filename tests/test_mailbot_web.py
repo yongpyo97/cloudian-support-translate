@@ -70,6 +70,20 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.client.post("/logout", data={"csrf": csrf}).status_code, 302)
         self.assertEqual(self.client.get("/").location, "/login")
 
+    def test_floorplan_is_protected_and_embeddable_only_same_origin(self):
+        self.assertEqual(self.client.get("/floorplan/document").location, "/login")
+        self.signin()
+        dashboard = self.client.get("/")
+        self.assertIn(b'data-frame-src="/floorplan/document"', dashboard.data)
+        self.assertIn("frame-ancestors 'none'", dashboard.headers["Content-Security-Policy"])
+        document = self.client.get("/floorplan/document")
+        self.assertEqual(document.status_code, 200)
+        self.assertEqual(document.mimetype, "text/html")
+        self.assertIn(b"Cloudian Support Translate", document.data)
+        self.assertIn("frame-ancestors 'self'", document.headers["Content-Security-Policy"])
+        self.assertIn("sandbox allow-scripts", document.headers["Content-Security-Policy"])
+        self.assertEqual(document.headers["Cache-Control"], "no-store")
+
     def test_account_and_telegram_credentials_are_saved_and_redacted(self):
         csrf = self.signin()
         account = {"csrf": csrf, "action": "save", "imap_user": "test@example.com", "imap_host": "imap.example.com",
@@ -252,6 +266,8 @@ class WebTest(unittest.TestCase):
             self.assertEqual(dashboard.status_code, 200)
             self.assertNotIn("관리자 비밀번호".encode(), dashboard.data)
             self.assertEqual(client.get("/").status_code, 403)
+            self.assertEqual(client.get("/floorplan/document").status_code, 403)
+            self.assertEqual(client.get("/floorplan/document", headers=valid).status_code, 200)
             fields = {"ui_theme": "dark", "company_name": "Support"}
             self.assertEqual(client.post("/settings/appearance", headers=valid, data=fields).status_code, 403)
             fields["csrf"] = re.search(rb'name="csrf" value="([^"]+)', dashboard.data)[1].decode()

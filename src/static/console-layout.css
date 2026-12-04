@@ -189,6 +189,13 @@ section .u166 { max-width: none; padding: 0; border-radius: 0; }
 .u166 .log b { font-family: system-ui,sans-serif; }
 .u166 .log .unparsed { grid-column: 1 / -1; }
 .u166 .activity-empty { padding-block: 14px; }
+.floorplan-frame {
+  display: block;
+  width: 100%;
+  height: max(540px, calc(100dvh - 172px));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .settings-workspace { max-width: 760px; }
 .settings-workspace .section-head { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .settings-workspace .section-head h2 { font-size: 24px; }

@@ -36,6 +36,12 @@ if (consoleViews.length) {
     const target = document.getElementById(hash);
     const view = target?.closest("[data-console-view]") || consoleViews[0];
     for (const section of consoleViews) section.hidden = section !== view;
+    const frame = view.querySelector("[data-frame-src]");
+    if (frame) {
+      frame.src = frame.dataset.frameSrc;
+      frame.hidden = false;
+      delete frame.dataset.frameSrc;
+    }
 
     if (target && view.contains(target) && view !== target) {
       target.scrollIntoView();
