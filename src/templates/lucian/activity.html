@@ -1,19 +1,23 @@
 <!-- Lucian UX/UI Prompt #166 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#166 -->
-<section id="activity" aria-labelledby="activity-title">
-  <div class="ux u166" data-activity-filter>
-    <div class="inline"><h2 id="activity-title">활동 기록</h2><button type="button" class="filter" aria-pressed="false" hidden>오류만 보기</button></div>
-    <div class="terminal" role="log" aria-label="최근 활동" tabindex="0">
-      {% for line in log_lines %}
+<section id="{{ activity_id }}" aria-labelledby="{{ activity_id }}-title" {% if not activity_summary %}data-console-view{% endif %}>
+  <div class="ux u166" {% if not activity_summary %}data-activity-filter{% endif %}>
+    <div class="inline">
+      <h2 id="{{ activity_id }}-title" {% if not activity_summary %}class="console-page-title"{% endif %}>{{ activity_title }}</h2>
+      {% if activity_summary %}<a href="#activity">전체 기록</a>
+      {% else %}<button type="button" class="filter" aria-pressed="false" hidden>오류만 보기</button>{% endif %}
+    </div>
+    <div class="terminal" role="log" aria-labelledby="{{ activity_id }}-title">
+      {% for line in activity_lines %}
       {% set fields = line.split(' ', 3) %}
       <div class="log" data-level="{{ fields[2] if fields|length == 4 else '' }}">
         {% if fields|length == 4 %}
-        <time>{{ fields[1][:8] }}</time><b class="{{ 'error' if fields[2] in ('ERROR', 'CRITICAL') else 'info' }}">{{ {'ERROR':'오류','CRITICAL':'오류','WARNING':'경고','INFO':'정보','DEBUG':'진단'}.get(fields[2], fields[2]) }}</b><span>{{ fields[3] }}</span>
+        <time datetime="{{ fields[0] }}T{{ fields[1][:8] }}">{{ fields[0][5:] }} {{ fields[1][:5] }}</time><b class="{{ 'error' if fields[2] in ('ERROR', 'CRITICAL') else 'info' }}">{{ {'ERROR':'오류','CRITICAL':'오류','WARNING':'경고','INFO':'정보','DEBUG':'진단'}.get(fields[2], fields[2]) }}</b><span>{{ fields[3] }}</span>
         {% else %}
         <span class="unparsed">{{ line }}</span>
         {% endif %}
       </div>
       {% endfor %}
-      <p class="activity-empty muted" {% if log_lines %}hidden{% endif %}>표시할 활동 기록이 없습니다.</p>
+      <p class="activity-empty muted" {% if activity_lines %}hidden{% endif %}>표시할 활동 기록이 없습니다.</p>
     </div>
     <p class="status" role="status" hidden></p>
   </div>

@@ -271,8 +271,10 @@ const overview = document.getElementById("overview");
 if (overview) {
   const menu = [...document.querySelectorAll("[data-console-nav] a")];
   function updateMenu() {
-    const hash = window.location.hash;
-    const active = menu.find((link) => link.hash === hash) || menu[0];
+    const hash = window.location.hash.slice(1);
+    if (hash === "main") return;
+    const view = document.getElementById(hash)?.closest("[data-console-view]");
+    const active = menu.find((link) => link.hash.slice(1) === view?.id) || menu[0];
     for (const link of menu) {
       if (link === active) link.setAttribute("aria-current", "location");
       else link.removeAttribute("aria-current");
@@ -292,8 +294,10 @@ async function refreshStatus() {
     state.dataset.running = String(status.running);
     document.getElementById("last-mail-check").textContent = status.last_success;
     const error = document.getElementById("last-mail-error");
-    error.textContent = status.last_error || "없음";
-    error.dataset.error = String(Boolean(status.last_error));
+    error.querySelector("span").textContent = status.last_error;
+    error.hidden = !status.last_error;
+    const connected = status.accounts.filter((state) => state === "수신 연결 확인").length;
+    document.getElementById("mailbox-count").textContent = `${connected} / ${status.accounts.length}개`;
     const form = document.getElementById("worker-action");
     form.action = status.running ? form.dataset.pause : form.dataset.resume;
     form.querySelector("button").textContent = status.running ? "일시 정지" : "봇 시작";

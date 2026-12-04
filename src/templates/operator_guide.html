@@ -1,0 +1,90 @@
+<section id="guide" class="operator-guide" data-console-view aria-labelledby="guide-title">
+  <header class="guide-header">
+    <h1 id="guide-title">사용 설명서</h1>
+    <p>메일을 연결하고 번역 알림을 받은 뒤, 텔레그램에서 회신을 보낼 수 있습니다.</p>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-index" aria-label="설명서 목차">
+      <p>목차</p>
+      <ol>
+        <li><a href="#guide-setup">처음 설정하기</a></li>
+        <li><a href="#guide-reply">텔레그램 회신</a></li>
+        <li><a href="#guide-retranslate">메일 다시 번역하기</a></li>
+        <li><a href="#guide-troubleshoot">문제 해결</a></li>
+      </ol>
+    </nav>
+
+    <div class="guide-content">
+      <article id="guide-setup" class="guide-topic" aria-labelledby="guide-setup-title">
+        <h2 id="guide-setup-title">처음 설정하기</h2>
+        <ol class="guide-steps" role="list">
+          <li>
+            <h3>메일 계정 연결</h3>
+            <p><strong>메일 계정 추가</strong>에서 이메일 주소, 비밀번호, 받는 메일 서버(IMAP)를 입력합니다. 회신을 보낼 계정에는 보내는 메일 서버(SMTP)도 입력합니다. <strong>연결 테스트</strong>가 성공하면 <strong>저장</strong>을 누릅니다.</p>
+            <a href="#accounts">메일 계정으로 이동 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h3>번역 모델 선택</h3>
+            <p>ChatGPT 계정을 쓰려면 <strong>ChatGPT 계정 관리</strong>에서 계정을 연결하고 화면의 코드를 승인합니다. 외부 모델을 쓰려면 <strong>외부 API 설정</strong>에 Chat Completions 호환 주소와 API 키를 등록합니다.</p>
+            <p><strong>번역 서비스</strong>에서 연결을 선택하고 받은 메일 번역 모델과 회신 작성 모델을 지정한 뒤 <strong>번역 설정 저장</strong>을 누릅니다.</p>
+            <a href="#translation">번역 모델로 이동 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h3>텔레그램 알림 연결</h3>
+            <p>봇 토큰을 입력하고 알림을 받을 개인 채팅이나 그룹을 선택합니다. 받을 곳의 채팅 ID를 입력한 뒤 <strong>연결 테스트</strong>를 누릅니다. 연결되면 <strong>텔레그램 설정 저장</strong>을 누릅니다.</p>
+            <a href="#telegram">텔레그램 설정으로 이동 <span aria-hidden="true">→</span></a>
+          </li>
+          <li>
+            <h3>봇 시작과 수신 확인</h3>
+            <p><strong>대시보드</strong>에서 <strong>봇 시작</strong>이 보이면 누릅니다. 테스트 메일이 도착하면 텔레그램에 번역 알림이 표시되는지 확인합니다.</p>
+            <a href="#top">대시보드로 이동 <span aria-hidden="true">→</span></a>
+          </li>
+        </ol>
+      </article>
+
+      <article id="guide-reply" class="guide-topic" aria-labelledby="guide-reply-title">
+        <h2 id="guide-reply-title">텔레그램에서 회신하기</h2>
+        <ol class="guide-list">
+          <li>받은 메일의 텔레그램 알림에 <strong>답장</strong>으로 보낼 내용을 입력합니다.</li>
+          <li>봇이 만든 <strong>메일 회신 초안</strong>에서 수신자와 발송할 본문을 확인합니다.</li>
+          <li><strong>메일 보내기</strong>를 누르고 <strong>발송 확인</strong> 메시지를 확인합니다.</li>
+        </ol>
+        <aside class="guide-note" aria-label="그룹 회신 권한">
+          그룹에서 답장할 팀원은 <strong>텔레그램 → 그룹에서 회신할 수 있는 사용자</strong>에서 등록합니다. 목록에 없으면 팀원이 그룹에서 <code>/myid</code>를 보낸 뒤 다시 확인합니다.
+        </aside>
+      </article>
+
+      <article id="guide-retranslate" class="guide-topic" aria-labelledby="guide-retranslate-title">
+        <h2 id="guide-retranslate-title">메일 다시 번역하기</h2>
+        <ol class="guide-list">
+          <li><strong>메일 계정</strong>에서 대상 계정의 <strong>메일 조회</strong>를 엽니다.</li>
+          <li>메일 제목이나 번호(UID)로 찾습니다. 검색은 현재 페이지에 표시된 메일만 대상으로 합니다.</li>
+          <li>메일 옆의 <strong>다시 번역</strong>을 누르고 요청 상태와 텔레그램의 새 알림을 확인합니다.</li>
+        </ol>
+      </article>
+
+      <article id="guide-troubleshoot" class="guide-topic" aria-labelledby="guide-troubleshoot-title">
+        <h2 id="guide-troubleshoot-title">문제 해결</h2>
+        <div class="guide-faq">
+          <details>
+            <summary>메일 서버가 로그인을 거부합니다</summary>
+            <p><strong>메일 계정 → 수정</strong>에서 이메일 주소와 비밀번호를 확인합니다. 메일 제공업체가 앱 비밀번호를 요구하면 그 비밀번호를 입력하고 <strong>연결 테스트</strong>를 누릅니다.</p>
+          </details>
+          <details>
+            <summary>번역 알림이 오지 않습니다</summary>
+            <p><strong>대시보드</strong>에서 봇 상태와 마지막 메일 확인 시간을 살펴봅니다. <strong>텔레그램</strong>에서 연결을 테스트한 뒤 <strong>활동 기록 → 오류만 보기</strong>에서 남은 오류를 확인합니다.</p>
+          </details>
+          <details>
+            <summary>모델 사용 한도나 연결 상태를 확인하고 싶습니다</summary>
+            <p>ChatGPT 계정의 사용 한도는 <strong>대시보드 → 모델 사용 한도 → 새로고침</strong>에서 확인합니다. 외부 API의 한도는 제공업체에서 확인합니다. 외부 API 연결은 <strong>번역 모델 → 외부 API 설정 → 연결 테스트</strong>에서 확인할 수 있습니다.</p>
+          </details>
+          <details>
+            <summary>회신 발송 여부가 불확실합니다</summary>
+            <p><strong>발송 상태 확인 필요</strong>가 표시되면 메일 서버에서 접수 여부를 확인한 뒤 다시 보낼지 결정합니다. 접수 여부가 불확실할 때 봇은 자동으로 다시 보내지 않습니다.</p>
+          </details>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>

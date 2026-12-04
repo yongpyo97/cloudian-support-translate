@@ -82,43 +82,48 @@
 .u040 .u040-tog:not([hidden]):hover { background: color-mix(in srgb, currentColor 24%, transparent); }
 
 .page-heading { margin-bottom: 12px; }
-.page-heading h1 { font-size: clamp(21px, 2.3vw, 29px); letter-spacing: -.035em; }
+.page-heading h1, h2.console-page-title { font-size: clamp(21px, 2.3vw, 29px); letter-spacing: -.035em; }
 #worker-action button { margin: 0; }
 .operations.overview {
   display: grid;
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 0;
   border-block: 1px solid var(--line);
+  background: var(--surface);
   margin: 0;
 }
-.operations .overview { margin: 0; }
 .operations.overview > div {
   display: block;
-  padding: 9px 14px 10px;
+  padding: 14px 16px;
   border-top: 0;
   border-inline-start: 1px solid var(--line);
 }
-.operations.overview > div:first-child { padding-inline-start: 0; border: 0; }
-.operations.overview dd { margin-top: 3px; font-size: 14px; font-weight: 630; }
+.operations.overview > div:first-child { border: 0; }
+.operations.overview dd { margin-top: 4px; font-size: clamp(15px, 2vw, 19px); font-weight: 650; }
 .operations.overview dt { font-size: 12px; }
+.operations.overview a, .u166 .inline a { color: var(--accent); }
+.u166 .inline a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+.dashboard-error {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border-inline-start: 2px solid var(--warn);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.dashboard-error strong { margin-inline-end: 6px; color: var(--warn); }
 .monitoring-grid {
   display: grid;
-  grid-template-areas: "accounts usage" "activity usage";
-  grid-template-columns: minmax(0, 1fr) minmax(210px, .4fr);
-  gap: 24px;
-  margin-top: 25px;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, .48fr);
+  gap: 28px;
+  margin-top: 26px;
   align-items: start;
 }
-.inbox-workspace { display: contents; }
-#accounts { grid-area: accounts; }
-#activity { grid-area: activity; }
-#usage { grid-area: usage; }
-.monitoring-grid > section, .inbox-workspace section {
+.monitoring-grid > section, main > section[data-console-view] {
   border: 0;
   border-radius: 0;
   padding: 0;
-  margin: 0;
 }
+.monitoring-grid > section { margin: 0; }
 #accounts .section-head { margin-bottom: 10px; }
 #accounts .section-head h2 { white-space: nowrap; }
 #accounts .account-count { margin-inline-start: 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
@@ -177,22 +182,20 @@
 .u299 .u299-tr:focus-visible .u299-tt { opacity: 1; }
 .u299 .quota-reset { margin-top: 7px; }
 
-#activity .u166 { max-width: none; padding: 0; border-radius: 0; }
-.u166 .terminal { height: auto; max-height: 270px; border-block-start: 1px solid var(--line); }
-.u166 .log { grid-template-columns: 74px 42px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 13px; }
+section .u166 { max-width: none; padding: 0; border-radius: 0; }
+.u166 .terminal { height: auto;  border-block-start: 1px solid var(--line); }
+.u166 .log { grid-template-columns: 95px 42px minmax(0, 1fr); gap: 10px; padding: 8px 0; font-size: 13px; }
 .u166 .log time { font-variant-numeric: tabular-nums; }
 .u166 .log b { font-family: system-ui,sans-serif; }
 .u166 .log .unparsed { grid-column: 1 / -1; }
 .u166 .activity-empty { padding-block: 14px; }
 .settings-workspace { max-width: 760px; }
-.settings-workspace section { padding: 0; border: 0; border-radius: 0; }
-.settings-workspace section + section { margin-top: 26px; }
 .settings-workspace .section-head { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .settings-workspace .section-head h2 { font-size: 24px; }
 .settings-workspace form { max-width: 690px; }
 
 @media (max-width: 900px) {
-  .monitoring-grid { grid-template-areas: "accounts" "usage" "activity"; grid-template-columns: 1fr; }
+  .monitoring-grid { grid-template-columns: 1fr; gap: 20px; }
   .usage.u299 { border-inline-start: 0; padding-inline-start: 0; padding-top: 13px; border-top: 1px solid var(--line); }
 }
 @media (max-width: 740px) {
@@ -200,7 +203,7 @@
   .console aside.u040 { position: static; height: auto; display: block; padding: 0; }
   .console .u040-rail { width: 100%; padding: 6px 12px; border-radius: 0; overflow: visible; transition: none; }
   .console .u040-top, .console .u040-tog, .console .u040-hl { display: none; }
-  .console .u040-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .console .u040-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .u040 .u040-it { padding: 5px; gap: 5px; min-height: 44px; height: auto; justify-content: center; border-radius: 9px; }
   .u040 .u040-it span { font-size: 12px; opacity: 1; transform: none; }
   .u040 .u040-it svg { width: 15px; height: 15px; }
@@ -209,15 +212,16 @@
   .console main { padding-top: 19px; }
 }
 @media (max-width: 500px) {
+  .u040 .u040-it svg { display: none; }
   .operations.overview { grid-template-columns: 1fr; }
-  .operations.overview > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: baseline; padding: 9px 0; border-inline-start: 0; border-block-start: 1px solid var(--line); }
+  .operations.overview > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: baseline; padding: 10px 12px; border-inline-start: 0; border-block-start: 1px solid var(--line); }
   .operations.overview dd { margin: 0; font-size: 14px; }
   .account-table th, .account-table td { padding-inline: 5px; }
   .account-table .mailbox-title { font-size: 13px; }
   .account-table small, .mailbox-state span { font-size: 12px; }
   .account-actions { display: grid; gap: 0; }
   .account-actions .button { min-height: 38px; justify-content: flex-start; }
-  .u166 .log { grid-template-columns: 62px 34px minmax(0, 1fr); gap: 6px; font-size: 12px; }
+  .u166 .log { grid-template-columns: 76px 28px minmax(0, 1fr); gap: 6px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .u040 .u040-it, .u040 .u040-it span, .u040 .u040-name, .u040 .u040-rail, .u040 .u040-tog, .u040 .u040-tog svg, .u040 .u040-hl, .u166 .log { animation: none; transition: none; }

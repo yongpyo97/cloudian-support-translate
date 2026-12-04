@@ -29,31 +29,24 @@ if (sideRail) {
   alignHighlight();
 }
 
-const dashboardPane = document.querySelector("[data-dashboard-pane]");
-const settingsPane = document.querySelector("[data-settings-pane]");
-if (dashboardPane && settingsPane) {
-  const settingsSections = [...settingsPane.querySelectorAll("[data-console-settings]")];
-
+const consoleViews = [...document.querySelectorAll("[data-console-view]")];
+if (consoleViews.length) {
   function showPane(moveFocus = false) {
     const hash = window.location.hash.slice(1);
-    const settings = settingsSections.find((section) => section.id === hash);
-    dashboardPane.hidden = Boolean(settings);
-    settingsPane.hidden = !settings;
-    for (const section of settingsSections) section.hidden = section !== settings;
+    const target = document.getElementById(hash);
+    const view = target?.closest("[data-console-view]") || consoleViews[0];
+    for (const section of consoleViews) section.hidden = section !== view;
 
-    const target = settings || document.getElementById(hash);
-    if (!target) return;
-    if (settings || !dashboardPane.contains(target)) {
-      window.scrollTo(0, 0);
-    } else {
+    if (target && view.contains(target) && view !== target) {
       target.scrollIntoView();
+    } else if (moveFocus || hash) {
+      window.scrollTo(0, 0);
     }
+
     if (moveFocus) {
-      const heading = target.querySelector("h1, h2");
-      if (heading) {
-        heading.tabIndex = -1;
-        heading.focus({preventScroll: true});
-      }
+      const heading = (view.contains(target) && target.querySelector("h1, h2")) || view.querySelector("h1, h2");
+      heading.tabIndex = -1;
+      heading.focus({preventScroll: true});
     }
   }
 

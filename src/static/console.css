@@ -85,7 +85,6 @@ section {
 }
 .overview dt, .mailboxes small, .quota-reset { color: var(--muted); font-size: 13px; }
 .overview dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
-.overview dd[data-error="true"] { color: var(--warn); }
 #last-mail-check, .quota-value, .quota-reset { font-variant-numeric: tabular-nums; }
 .worker-state { justify-self: start; display: flex; align-items: baseline; gap: 7px; }
 .worker-state::before {

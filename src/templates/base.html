@@ -7,6 +7,7 @@
   {% for sheet in ('lucian-tokens.css', 'lucian-040.css', 'lucian-299.css', 'lucian-166.css', 'console.css', 'console-layout.css') %}
   <link rel="stylesheet" href="{{ url_for('static', filename=sheet) }}">
   {% endfor %}
+  {% block styles %}{% endblock %}
   <script defer src="{{ url_for('static', filename='console.js') }}"></script>
   <script defer src="{{ url_for('static', filename='console-layout.js') }}"></script>
 </head>
