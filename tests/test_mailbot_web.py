@@ -135,6 +135,25 @@ class WebTest(unittest.TestCase):
         self.assertEqual([call.kwargs["payload"]["model"] for call in ask.call_args_list],
                          ["provider/one", "provider/two"])
 
+        account = {"imap_user": "test@example.com", "imap_host": "imap.example.com", "imap_port": 993,
+                   "mailbox": "INBOX", "linux_password": self.store.seal("fixture-mail-password")}
+        self.store.write(saved | {"accounts": [account], "telegram_chat_id": 2002,
+                                  "linux_token": self.store.seal("123456789:fixture-token")})
+        with patch("mailbot.poll_accounts") as poll, patch("mailbot_reply.check_updates"), \
+             patch("mailbot_reply.process_reply_jobs"), patch("mailbot_reply.retry_sent_copies"):
+            self.assertEqual(self.client.post("/worker/resume", data={"csrf": csrf}).status_code, 302)
+            deadline = time.monotonic() + 2
+            while self.service.last_success is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+                self.service.snapshot()
+            self.assertTrue(self.service.worker.thread.is_alive())
+            self.assertIsNotNone(self.service.last_success)
+            applied = poll.call_args.args
+            self.assertEqual(applied[0][0][0]["codex_model"], "provider/one")
+            self.assertEqual(applied[0][0][0]["reply_codex_model"], "provider/two")
+            self.assertIsInstance(applied[2], ModelAPI)
+            self.assertEqual(self.client.post("/worker/pause", data={"csrf": csrf}).status_code, 302)
+
     def test_imap_rejection_renders_account_form_without_saving_password(self):
         csrf = self.signin()
         account = {"csrf": csrf, "action": "save", "imap_user": "test@example.com", "imap_host": "imap.example.com",

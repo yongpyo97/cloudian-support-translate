@@ -567,7 +567,7 @@ def create_app(settings_store, service, device_login, logs, *, password, session
                 settings["web_paused"] = False
                 save(settings)
                 if not start_saved(settings):
-                    raise ValueError("메일 계정과 텔레그램, Codex 연결을 먼저 확인하세요.")
+                    raise ValueError("메일 계정과 텔레그램, 번역 모델 연결을 먼저 확인하세요.")
                 service.worker.request("resume")
             else:
                 abort(404)

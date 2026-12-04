@@ -240,9 +240,8 @@ class MailWorker:
                 self.events.put(("notice", f"메일 확인 실패 · {detail}"))
                 if command == "poll":
                     self.events.put(("poll-error", detail))
-            mail_due = None if paused else time.monotonic() + self.engine.runtime_options(settings)["poll_seconds"]
+            mail_due = None if paused else time.monotonic() + int(settings.get("poll_seconds", 60))
             self.events.put(("worker-status", "일시정지" if paused else ("확인 오류 · 로그 참조" if failed else "메일 확인 대기")))
-
 
     def record_account_status(self, account, status):
         self.events.put(("account-status", (account_key(account), status)))
