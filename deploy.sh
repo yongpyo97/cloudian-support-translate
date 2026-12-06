@@ -1,6 +1,7 @@
 #!/bin/sh
 # OCI 서버에서 실행: deploy/cloudian-support-translate.container의 이미지로 서비스를 교체한다. 먼저 git pull.
 set -eu
+umask 077  # 백업에 비밀 파일이 들어간다
 cd "$(dirname "$0")"
 unit=cloudian-support-translate
 installed=$HOME/.config/containers/systemd/$unit.container
