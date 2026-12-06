@@ -10,7 +10,7 @@ data=$HOME/.local/share/$unit
 
 # candidate 태그로 빌드하고 테스트를 통과해야만 latest로 올린다. 실패하면 여기서 멈추고 서비스는 그대로.
 podman build -t $repo:candidate .
-podman run --rm -e PYTHONPATH=/app -v "$PWD/tests:/tests:ro,Z" $repo:candidate python -m unittest -q discover -s /tests
+podman run --rm -e PYTHONPATH=/app -v "$PWD/tests:/tests:ro,Z" $repo:candidate python -m unittest discover -q -s /tests
 podman run --rm $repo:candidate codex --version >/dev/null
 
 # docs/linux-docker.md 안내대로 멈춘 상태에서 state·codex·secrets를 백업한다 (최근 5개 보관).
