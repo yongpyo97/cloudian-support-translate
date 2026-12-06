@@ -7,7 +7,7 @@ Description=Cloudian Support Translate
 Environment=MAILBOT_AUTH_MODE=cloudflare
 Environment=MAILBOT_CF_ACCESS_TEAM=muddy-pond-5946
 Environment=MAILBOT_CF_ACCESS_AUD=733840db3a64756b92e510774525fd967e3bf43734afa2efc7a0c55bac77d124
-Image=ghcr.io/yongpyo97/cloudian-support-translate:linux-v1.0.12.12
+Image=ghcr.io/yongpyo97/cloudian-support-translate:linux-v1.0.12.13
 UserNS=keep-id:uid=10001,gid=10001
 PublishPort=127.0.0.1:18084:8080
 Volume=/home/opc/.local/share/cloudian-support-translate/state:/data:Z
