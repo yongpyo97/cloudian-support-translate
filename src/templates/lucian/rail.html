@@ -19,9 +19,10 @@
         ('activity', '활동 기록', 'M4 6h16M4 12h16M4 18h10'),
         ('appearance', '화면 설정', 'M4 4h16v12H4zM8 20h8m-4-4v4'),
         ('guide', '사용 설명서', 'M12 6v14M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1z'),
-        ('floorplan', 'Floorplan', 'M3 4h6v5H3zM15 9h6v5h-6zM3 15h6v5H3zM9 6.5h3v11H9m3-6h3')
+        ('floorplan', 'Floorplan', 'M3 4h6v5H3zM15 9h6v5h-6zM3 15h6v5H3zM9 6.5h3v11H9m3-6h3'),
+        ('study', '학습 노트', 'M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-4M20 9h-4M20 13h-4')
       ] %}
-        <li><a class="u040-it" data-view-name="{{ id }}" href="{{ url_for('floorplan_page') if id == 'floorplan' else url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if id == active %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ strokes }}"/></svg><span>{{ label }}</span></a></li>
+        <li><a class="u040-it" data-view-name="{{ id }}" href="{{ url_for('floorplan_page') if id == 'floorplan' else url_for('study') if id == 'study' else url_for('dashboard', _anchor='top' if id == 'overview' else id) }}" {% if id == active %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ strokes }}"/></svg><span>{{ label }}</span></a></li>
       {% endfor %}
     </ul>
   </nav>
