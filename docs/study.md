@@ -48,8 +48,8 @@ flowchart LR
 | `src/mailbot_telegram.py` · `notifications` | Telegram 알림과 버튼 처리 |
 | `src/mailbot_state.py` · `settings` | 처리 기록과 설정 저장 |
 | `src/mailbot_gui*.py` · `windows` | Windows 앱 화면(서버판에서는 안 씀) |
+| `src/static/guide.*` | 사용법 페이지(PC용, 휴대폰용 설명과 움직이는 예시) |
 | `src/static/study.html` | 이 학습 노트의 웹 버전 |
-| `src/static/guide.html` · `guide.css` · `guide.js` | 사용법 페이지(`/guide`). 움직이는 예시와 PC·휴대폰용 설명 |
 | `Dockerfile` · `compose.yaml` | 리눅스 이미지, Docker Compose 설치용 |
 | `tests/` | unittest. 배포 때 새 이미지 안에서 실행 |
 | `.github/workflows` | 배포판(GHCR) 이미지 빌드·검증 |
