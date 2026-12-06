@@ -2,7 +2,7 @@ name: Linux Docker image
 
 on:
   push:
-    branches: [linux-docker-migration]
+    branches: [main]
     tags: ['linux-v*']
     paths-ignore: ['.github/workflows/linux-release.yml', 'tools/prune_linux_packages.py']
   workflow_dispatch:
