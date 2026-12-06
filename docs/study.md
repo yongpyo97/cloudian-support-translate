@@ -23,17 +23,19 @@ flowchart LR
 | 항목 | 내용 |
 |---|---|
 | 기술 | Python · Codex CLI |
-| 이미지 | GHCR · ARM64/AMD64 |
+| 테스트 | 배포 때 실행 |
 | 로그인 | Cloudflare Access |
 
 ## 배포 흐름
 ```mermaid
 flowchart LR
-  A[linux-v* 태그 푸시] --> B[GitHub Actions<br/>테스트 · 빌드] --> C[GHCR에 이미지] --> D[Quadlet Image=<br/>태그 바꿔 커밋] --> E[서버 deploy.sh<br/>백업 · 교체] --> F{/healthz ok?}
-  F -->|예| G[완료]
-  F -->|아니오| H[previous.container로]
+  A[GitHub 푸시] --> B[서버 git pull] --> C[빌드<br/>candidate] --> D{테스트<br/>통과?}
+  D -->|아니오| X[멈춤 · 서비스 그대로]
+  D -->|예| E[멈추고 백업] --> F[교체<br/>latest · previous] --> G{3분 안에<br/>/healthz ok?}
+  G -->|예| OK[완료]
+  G -->|아니오| H[previous로]
 ```
-이 서비스만 서버에서 빌드하지 않습니다. GitHub Actions가 테스트한 이미지를 GHCR에 올리고, 서버는 Quadlet 파일에 적힌 태그를 받아 씁니다.
+다른 서비스처럼 서버에서 소스로 빌드하고, 테스트를 통과해야만 교체합니다. GitHub에 있는 코드와 서버에서 돌고 있는 코드가 늘 같습니다. GitHub Actions는 다른 서버에 설치할 사람을 위한 GHCR 이미지를 따로 만듭니다.
 
 ## 코드 구조
 | 경로 | 하는 일 |
@@ -48,14 +50,12 @@ flowchart LR
 | `src/mailbot_gui*.py` · `windows` | Windows 앱 화면(서버판에서는 안 씀) |
 | `src/static/study.html` | 이 학습 노트의 웹 버전 |
 | `Dockerfile` · `compose.yaml` | 리눅스 이미지, Docker Compose 설치용 |
-| `.github/workflows` | 이미지 빌드·검증·태그 발행 |
+| `tests/` | unittest. 배포 때 새 이미지 안에서 실행 |
+| `.github/workflows` | 배포판(GHCR) 이미지 빌드·검증 |
 | `deploy/` · `deploy.sh` | OCI 서버용 Quadlet 파일과 배포 스크립트 |
 
 ## 운영 설명서
-새 버전 배포:
-1. `linux-v*` 태그를 푸시해 GitHub Actions가 이미지를 만들게 합니다.
-2. `deploy/cloudian-support-translate.container`의 `Image=` 태그를 바꿔 커밋합니다.
-3. 서버에서 배포합니다.
+배포:
 ```sh
 cd ~/projects/cloudian-support-translate && git pull --ff-only && ./deploy.sh
 ```
@@ -66,23 +66,23 @@ podman logs --tail 50 systemd-cloudian-support-translate
 ```
 되돌리기:
 ```sh
-cp ~/.local/share/cloudian-support-translate/backups/previous.container ~/.config/containers/systemd/cloudian-support-translate.container
-systemctl --user daemon-reload && systemctl --user restart cloudian-support-translate
+podman tag localhost/cloudian-support-translate:previous localhost/cloudian-support-translate:latest
+systemctl --user restart cloudian-support-translate
 ```
 데이터 백업은 같은 폴더의 `*.tgz`(최근 5개)입니다. 파일 주인이 컨테이너 사용자라 풀 때는 `podman unshare tar`를 씁니다.
 
 ## 공부 포인트
-- **CI에서 빌드, 서버는 받기만**: 서버의 CPU를 쓰지 않고, 서버에 빌드 도구가 없어도 됩니다. 대신 이미지 태그가 무엇을 가리키는지가 중요해집니다.
+- **서버에서 빌드하기로 바꾼 이유**: 예전에는 GitHub Actions가 만든 이미지를 받아 썼습니다. 그러려면 태그를 올리고, 빌드를 기다리고, Quadlet의 태그를 바꾸는 커밋을 한 번 더 해야 했습니다. 지금은 `git pull && ./deploy.sh` 하나로 끝나고, 다른 서비스와 방법이 같습니다.
 - **멀티 아키텍처 이미지**: 같은 태그 아래 ARM64와 AMD64 이미지가 함께 있어서, 서버 종류에 맞는 것을 Podman이 골라 받습니다.
 - **graceful stop**: `StopTimeout=210`은 메일을 처리하던 중에 끊지 않도록, 끝날 때까지 최대 210초 기다리는 설정입니다.
-- **`[skip ci]`**: 문서만 바꾼 커밋은 메시지에 `[skip ci]`를 넣어 이미지가 다시 빌드되지 않게 했습니다.
+- **테스트를 이미지 밖에서 넣기**: `tests/`는 운영 이미지에 넣지 않고, 테스트할 때만 `-v`로 붙여 새 이미지 안에서 실행합니다.
 
 <details><summary>릴리즈 태그를 <code>linux-v1.0.12.11</code>이 아니라 <code>v1.0.12-linux.11</code>로 지은 이유는?</summary>
 
 워크플로가 `linux-v*` 태그 푸시를 감지하면 이미지를 새로 빌드해 같은 이름으로 올립니다. 이미 검증된 이미지를 덮어쓰지 않으려고 다른 형식을 썼습니다.
 </details>
 
-<details><summary>Quadlet에서 이미지를 digest 대신 태그로 고정해도 괜찮은 이유는?</summary>
+<details><summary>처음 바꿀 때 previous에는 무엇이 들어갔을까요?</summary>
 
-`linux-v*` 태그는 검증 워크플로만 만들고 다시 쓰지 않는다는 약속으로 운영합니다. 태그가 읽기 쉽고, 저장소에서 어떤 버전이 돌고 있는지 바로 보입니다. 더 엄격하게 하려면 digest로 고정합니다.
+`deploy.sh`는 지금 설치된 Quadlet의 `Image=`를 읽어 그 이미지를 previous로 남깁니다. 그래서 첫 배포 때는 GHCR에서 받아 쓰던 `linux-v1.0.12.13` 이미지가 previous가 됐습니다.
 </details>

@@ -45,13 +45,13 @@
 
 <div class="facts">
 <div><b>기술</b><span>Python · Codex CLI</span></div>
-<div><b>이미지</b><span>GHCR · ARM64/AMD64</span></div>
+<div><b>테스트</b><span>배포 때 실행</span></div>
 <div><b>로그인</b><span>Cloudflare Access</span></div>
 <div><b>저장소</b><span>yongpyo97/cloudian-support-translate</span></div>
 </div>
 
 <h2>배포 흐름</h2>
-<figure><div class="dg"><svg viewBox="0 0 1000 200" role="img" aria-label="배포 단계: GitHub 푸시, git pull, 백업, 교체, 응답 확인"><defs><marker id="p-translate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g class=""><rect class="bx" x="20" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="82.57142857142857" y="57" text-anchor="middle">GitHub 푸시</text><text class="s" x="82.57142857142857" y="77" text-anchor="middle">PC에서</text></g><line class="hl" x1="145.14285714285714" y1="61" x2="158.14285714285714" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="159.14285714285714" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="221.71428571428572" y="57" text-anchor="middle">git pull</text><text class="s" x="221.71428571428572" y="77" text-anchor="middle">+ 이미지 받기</text></g><line class="hl" x1="284.2857142857143" y1="61" x2="297.2857142857143" y2="61" marker-end="url(#p-translate)"/><g class="off"><rect class="bx dash" x="298.2857142857143" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="360.85714285714283" y="57" text-anchor="middle">빌드</text><text class="s" x="360.85714285714283" y="77" text-anchor="middle">없음</text></g><line class="ln" x1="423.42857142857144" y1="61" x2="436.42857142857144" y2="61" marker-end="url(#p-translate)"/><g class="off"><rect class="bx dash" x="437.42857142857144" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="500" y="57" text-anchor="middle">테스트</text><text class="s" x="500" y="77" text-anchor="middle">없음</text></g><line class="ln" x1="562.5714285714286" y1="61" x2="575.5714285714286" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="576.5714285714286" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="639.1428571428571" y="57" text-anchor="middle">백업</text><text class="s" x="639.1428571428571" y="77" text-anchor="middle">멈추고 tar</text></g><line class="hl" x1="701.7142857142857" y1="61" x2="714.7142857142857" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="715.7142857142857" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="778.2857142857142" y="57" text-anchor="middle">교체</text><text class="s" x="778.2857142857142" y="77" text-anchor="middle">latest·previous</text></g><line class="hl" x1="840.8571428571428" y1="61" x2="853.8571428571428" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="854.8571428571429" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="917.4285714285714" y="57" text-anchor="middle">응답 확인</text><text class="s" x="917.4285714285714" y="77" text-anchor="middle">3분 안에</text></g><path class="hl" d="M893.4285714285714 92 L893.4285714285714 110 L708.7142857142857 110 L708.7142857142857 128" marker-end="url(#p-translate)"/><rect class="bx" x="576.5714285714286" y="130" width="264.2857142857143" height="46" rx="8"/><text class="t" x="708.7142857142857" y="158" text-anchor="middle">정상이면 완료</text><path class="ln dash" d="M941.4285714285714 92 L941.4285714285714 128" marker-end="url(#p-translate)"/><rect class="bx dash" x="854.8571428571429" y="130" width="125.14285714285714" height="46" rx="8"/><text class="t" x="917.4285714285714" y="151" text-anchor="middle">실패하면</text><text class="s" x="917.4285714285714" y="168" text-anchor="middle">직전 설정으로</text></svg></div><figcaption>이 서비스만 서버에서 빌드하지 않습니다. GitHub Actions가 테스트한 이미지를 GHCR에 올리고, 서버는 Quadlet 파일에 적힌 태그를 받아 씁니다.</figcaption></figure>
+<figure><div class="dg"><svg viewBox="0 0 1000 200" role="img" aria-label="배포 단계: GitHub 푸시, git pull, 빌드, 테스트, 백업, 교체, 응답 확인"><defs><marker id="p-translate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g class=""><rect class="bx" x="20" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="82.57142857142857" y="57" text-anchor="middle">GitHub 푸시</text><text class="s" x="82.57142857142857" y="77" text-anchor="middle">PC에서</text></g><line class="hl" x1="145.14285714285714" y1="61" x2="158.14285714285714" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="159.14285714285714" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="221.71428571428572" y="57" text-anchor="middle">git pull</text><text class="s" x="221.71428571428572" y="77" text-anchor="middle">서버에서</text></g><line class="hl" x1="284.2857142857143" y1="61" x2="297.2857142857143" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="298.2857142857143" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="360.85714285714283" y="57" text-anchor="middle">빌드</text><text class="s" x="360.85714285714283" y="77" text-anchor="middle">candidate</text></g><line class="hl" x1="423.42857142857144" y1="61" x2="436.42857142857144" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="437.42857142857144" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="500" y="57" text-anchor="middle">테스트</text><text class="s" x="500" y="77" text-anchor="middle">통과해야 진행</text></g><line class="hl" x1="562.5714285714286" y1="61" x2="575.5714285714286" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="576.5714285714286" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="639.1428571428571" y="57" text-anchor="middle">백업</text><text class="s" x="639.1428571428571" y="77" text-anchor="middle">멈추고 tar</text></g><line class="hl" x1="701.7142857142857" y1="61" x2="714.7142857142857" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="715.7142857142857" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="778.2857142857142" y="57" text-anchor="middle">교체</text><text class="s" x="778.2857142857142" y="77" text-anchor="middle">latest·previous</text></g><line class="hl" x1="840.8571428571428" y1="61" x2="853.8571428571428" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="854.8571428571429" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="917.4285714285714" y="57" text-anchor="middle">응답 확인</text><text class="s" x="917.4285714285714" y="77" text-anchor="middle">3분 안에</text></g><path class="hl" d="M893.4285714285714 92 L893.4285714285714 110 L708.7142857142857 110 L708.7142857142857 128" marker-end="url(#p-translate)"/><rect class="bx" x="576.5714285714286" y="130" width="264.2857142857143" height="46" rx="8"/><text class="t" x="708.7142857142857" y="158" text-anchor="middle">정상이면 완료</text><path class="ln dash" d="M941.4285714285714 92 L941.4285714285714 128" marker-end="url(#p-translate)"/><rect class="bx dash" x="854.8571428571429" y="130" width="125.14285714285714" height="46" rx="8"/><text class="t" x="917.4285714285714" y="151" text-anchor="middle">실패하면</text><text class="s" x="917.4285714285714" y="168" text-anchor="middle">직전 이미지로</text></svg></div><figcaption>다른 서비스처럼 서버에서 소스로 빌드하고, 테스트를 통과해야만 교체합니다. GitHub에 있는 코드와 서버에서 돌고 있는 코드가 늘 같습니다. GitHub Actions는 다른 서버에 설치할 사람을 위한 GHCR 이미지를 따로 만듭니다.</figcaption></figure>
 
 <div class="cols">
 <div>
@@ -66,39 +66,34 @@
 <tr><td><code>src/mailbot_state.py · settings</code></td><td>처리 기록과 설정 저장</td></tr>
 <tr><td><code>src/mailbot_gui*.py · windows</code></td><td>Windows 앱 화면(서버판에서는 안 씀)</td></tr>
 <tr><td><code>Dockerfile · compose.yaml</code></td><td>리눅스 이미지, Docker Compose 설치용</td></tr>
-<tr><td><code>.github/workflows</code></td><td>이미지 빌드·검증·태그 발행</td></tr>
+<tr><td><code>tests/</code></td><td>unittest. 배포 때 새 이미지 안에서 실행</td></tr>
+<tr><td><code>.github/workflows</code></td><td>배포판(GHCR) 이미지 빌드·검증</td></tr>
 <tr><td><code>deploy/ · deploy.sh</code></td><td>OCI 서버용 Quadlet 파일과 배포 스크립트</td></tr>
 </tbody></table></div>
 </div>
 <div>
 <h2>운영 설명서</h2>
-<h3>새 버전 배포</h3>
-<ol>
-<li><code>linux-v*</code> 태그를 푸시해 GitHub Actions가 이미지를 만들게 합니다.</li>
-<li><code>deploy/cloudian-support-translate.container</code>의 <code>Image=</code> 태그를 바꿔 커밋합니다.</li>
-<li>서버에서 배포합니다.</li>
-</ol>
+<h3>배포</h3>
 <div class="cmd"><pre><code>cd ~/projects/cloudian-support-translate && git pull --ff-only && ./deploy.sh</code></pre></div>
 <h3>상태 확인</h3>
 <div class="cmd"><pre><code>curl -s http://127.0.0.1:18084/healthz
 podman logs --tail 50 systemd-cloudian-support-translate</code></pre></div>
 <h3>되돌리기</h3>
-<p>배포 전 설정은 <code>~/.local/share/cloudian-support-translate/backups/previous.container</code>에 있습니다.</p>
-<div class="cmd"><pre><code>cp ~/.local/share/cloudian-support-translate/backups/previous.container ~/.config/containers/systemd/cloudian-support-translate.container
-systemctl --user daemon-reload && systemctl --user restart cloudian-support-translate</code></pre></div>
+<div class="cmd"><pre><code>podman tag localhost/cloudian-support-translate:previous localhost/cloudian-support-translate:latest
+systemctl --user restart cloudian-support-translate</code></pre></div>
 <p class="note">데이터 백업은 같은 폴더의 <code>*.tgz</code>(최근 5개)입니다. 파일 주인이 컨테이너 사용자라 풀 때는 <code>podman unshare tar</code>를 씁니다.</p>
 </div>
 </div>
 
 <h2 class="mt">공부 포인트</h2>
 <ul>
-<li><b>CI에서 빌드, 서버는 받기만</b>: 서버의 CPU를 쓰지 않고, 서버에 소스와 빌드 도구가 없어도 됩니다. 대신 이미지 태그가 무엇을 가리키는지가 중요해집니다.</li>
+<li><b>서버에서 빌드하기로 바꾼 이유</b>: 예전에는 GitHub Actions가 만든 이미지를 받아 썼습니다. 그러려면 태그를 올리고, 빌드를 기다리고, Quadlet의 태그를 바꾸는 커밋을 한 번 더 해야 했습니다. 지금은 <code>git pull && ./deploy.sh</code> 하나로 끝나고, 다른 서비스와 방법이 같습니다.</li>
 <li><b>멀티 아키텍처 이미지</b>: 같은 태그 아래 ARM64와 AMD64 이미지가 함께 있어서, 서버 종류에 맞는 것을 Podman이 골라 받습니다.</li>
 <li><b>graceful stop</b>: <code>StopTimeout=210</code>은 메일을 처리하던 중에 끊지 않도록, 끝날 때까지 최대 210초 기다리는 설정입니다.</li>
-<li><b>[skip ci]</b>: 문서만 바꾼 커밋은 메시지에 <code>[skip ci]</code>를 넣어 이미지가 다시 빌드되지 않게 했습니다.</li>
+<li><b>테스트를 이미지 밖에서 넣기</b>: <code>tests/</code>는 운영 이미지에 넣지 않고, 테스트할 때만 <code>-v</code>로 붙여 새 이미지 안에서 실행합니다.</li>
 </ul>
 <details><summary>릴리즈 태그를 <code>linux-v1.0.12.11</code>이 아니라 <code>v1.0.12-linux.11</code>로 지은 이유는?</summary><p>워크플로가 <code>linux-v*</code> 태그 푸시를 감지하면 이미지를 새로 빌드해 같은 이름으로 올립니다. 이미 검증된 이미지를 덮어쓰지 않으려고 다른 형식을 썼습니다.</p></details>
-<details><summary>Quadlet에서 이미지를 digest 대신 태그로 고정해도 괜찮은 이유는?</summary><p><code>linux-v*</code> 태그는 검증 워크플로만 만들고 다시 쓰지 않는다는 약속으로 운영합니다. 태그가 읽기 쉽고, 저장소에서 어떤 버전이 돌고 있는지 바로 보입니다. 더 엄격하게 하려면 digest로 고정합니다.</p></details>
+<details><summary>처음 바꿀 때 previous에는 무엇이 들어갔을까요?</summary><p><code>deploy.sh</code>는 지금 설치된 Quadlet의 <code>Image=</code>를 읽어 그 이미지를 previous로 남깁니다. 그래서 첫 배포 때는 GHCR에서 받아 쓰던 <code>linux-v1.0.12.13</code> 이미지가 previous가 됐습니다.</p></details>
 
 </div></section></main>
 <footer class="band"><div class="wrap">

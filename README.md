@@ -24,10 +24,12 @@ Cloudian 지원 메일을 한국어로 번역해 Telegram으로 알려주는 서
 ```sh
 cd ~/projects/cloudian-support-translate && git pull --ff-only && ./deploy.sh
 ```
-- 새 버전은 [`deploy/cloudian-support-translate.container`](deploy/cloudian-support-translate.container)의 `Image=` 태그를 바꿔 커밋한 뒤 배포합니다.
-- `deploy.sh`는 서비스를 멈추고 데이터를 백업(최근 5개)한 뒤 교체합니다. 3분 안에 `/healthz`가 `ok`가 아니면 직전 설정으로 되돌립니다.
+- `deploy.sh`는 서버에서 소스로 이미지를 빌드하고, 그 안에서 `tests/`를 돌립니다. 테스트가 실패하면 서비스는 그대로 둡니다.
+- 통과하면 서비스를 멈추고 데이터를 백업(최근 5개)한 뒤 교체합니다. 3분 안에 `/healthz`가 `ok`가 아니면 직전 이미지로 되돌립니다.
+- 직접 되돌리기: `podman tag localhost/cloudian-support-translate:previous localhost/cloudian-support-translate:latest && systemctl --user restart cloudian-support-translate`
 
 ## 이미지 빌드와 릴리스
+다른 서버에 Docker로 설치할 때 쓰는 GHCR 이미지입니다. 운영 서버(OCI)는 이 이미지를 쓰지 않고 직접 빌드합니다.
 - `main`에 푸시하면 GitHub Actions가 이미지를 테스트하고 `linux-preview` 태그로 올립니다.
 - `linux-v*` 태그를 푸시하면 그 이름으로 정식 이미지를 올립니다.
 - ARM64와 AMD64 이미지를 함께 만듭니다.

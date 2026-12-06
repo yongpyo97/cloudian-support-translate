@@ -1,5 +1,5 @@
 # Podman Quadlet: ./deploy.sh가 ~/.config/containers/systemd/에 복사한다.
-# 새 버전 배포: 아래 Image= 태그를 검증된 linux-v* 태그로 바꿔 커밋한 뒤 서버에서 ./deploy.sh를 실행한다.
+# 이미지는 deploy.sh가 서버에서 소스로 빌드한다 (테스트 통과 후 latest).
 [Unit]
 Description=Cloudian Support Translate
 
@@ -7,7 +7,7 @@ Description=Cloudian Support Translate
 Environment=MAILBOT_AUTH_MODE=cloudflare
 Environment=MAILBOT_CF_ACCESS_TEAM=muddy-pond-5946
 Environment=MAILBOT_CF_ACCESS_AUD=733840db3a64756b92e510774525fd967e3bf43734afa2efc7a0c55bac77d124
-Image=ghcr.io/yongpyo97/cloudian-support-translate:linux-v1.0.12.13
+Image=localhost/cloudian-support-translate:latest
 UserNS=keep-id:uid=10001,gid=10001
 PublishPort=127.0.0.1:18084:8080
 Volume=/home/opc/.local/share/cloudian-support-translate/state:/data:Z
