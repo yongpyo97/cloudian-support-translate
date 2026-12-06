@@ -182,6 +182,10 @@ def create_app(settings_store, service, device_login, logs, *, password, session
     def study():
         return app.send_static_file("study.html")
 
+    @app.get("/guide")
+    def guide():
+        return app.send_static_file("guide.html")
+
     @app.get("/healthz")
     def health():
         return ("ok", 200) if service.worker.thread.is_alive() else ("worker", 503)

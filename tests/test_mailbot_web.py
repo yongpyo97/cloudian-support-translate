@@ -88,6 +88,16 @@ class WebTest(unittest.TestCase):
         self.assertIn("sandbox allow-scripts", document.headers["Content-Security-Policy"])
         self.assertEqual(document.headers["Cache-Control"], "no-store")
 
+    def test_guide_page_is_protected_and_linked_from_menu(self):
+        self.assertEqual(self.client.get("/guide").location, "/login")
+        self.signin()
+        self.assertIn(b'href="/guide"', self.client.get("/").data)
+        page = self.client.get("/guide")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("번역 서비스 사용법", page.get_data(as_text=True))
+        self.assertIn("default-src 'self'", page.headers["Content-Security-Policy"])
+        page.close()
+
     def test_account_and_telegram_credentials_are_saved_and_redacted(self):
         csrf = self.signin()
         account = {"csrf": csrf, "action": "save", "imap_user": "test@example.com", "imap_host": "imap.example.com",
