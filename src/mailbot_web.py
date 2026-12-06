@@ -178,6 +178,10 @@ def create_app(settings_store, service, device_login, logs, *, password, session
         session.clear()
         return redirect("/cdn-cgi/access/logout" if access is not None else url_for("login"))
 
+    @app.get("/study")
+    def study():
+        return app.send_static_file("study.html")
+
     @app.get("/healthz")
     def health():
         return ("ok", 200) if service.worker.thread.is_alive() else ("worker", 503)

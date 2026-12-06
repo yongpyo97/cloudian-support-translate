@@ -1,0 +1,76 @@
+/* VOICE everyday study: a calm engineer's field notebook, dense but readable
+   IDEA a printed network schematic sheet per service, like a rack wiring diagram pinned above a desk
+   PICTURE each tab opens with its own large wiring diagram; the overview shows the whole server path
+   COLOUR black and white plus one mint field (#b8f5d0) marking the request path; night black with mint ink
+   TYPE Space Grotesk 700 for titles + Noto Sans KR text
+   LAYOUT title and tabs across the top, diagram full width beneath, then two-column sections; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0d0c);--ink:light-dark(#111312,#eef2ef);--mute:light-dark(#5b625e,#9aa49e);--rule:light-dark(#d9ddda,#2a302c);--mint:light-dark(#b8f5d0,#173826);--acc:light-dark(#0b7a4b,#7fe7ad);--card:light-dark(#f6f8f6,#121614)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans KR",sans-serif;letter-spacing:-.02em;line-height:1.15;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);text-wrap:balance}
+h2{font-size:24px;margin-bottom:12px}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--acc)}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--mint);padding-bottom:0}
+header p{color:var(--ink);margin-top:10px;font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:22px}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;color:var(--ink);text-decoration:none;font-weight:500;border-radius:10px 10px 0 0}
+nav a:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+nav a[aria-current=page]{background:var(--bg);font-weight:700}
+nav a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+section[data-tab]{display:none}
+section[data-tab].on{display:block}
+.lead{font-size:17px;max-width:76ch}
+figure{margin:0 0 8px}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+.dg{overflow-x:auto;border:1px solid var(--rule);border-radius:12px;padding:14px;background:var(--card)}
+.dg svg{display:block;width:100%;min-width:720px;height:auto;color:var(--ink)}
+svg text{font:13px "Noto Sans KR",sans-serif;fill:currentColor}
+svg .t{font-weight:700;font-size:14px}
+svg .s{font-size:12px;fill:var(--mute)}
+svg .z{font-size:13px;font-weight:700;fill:var(--acc)}
+svg .bx{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+svg .zone{fill:var(--mint);fill-opacity:.45;stroke:var(--acc);stroke-width:1.4;stroke-dasharray:6 4}
+svg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+svg .hl{stroke:var(--acc);stroke-width:2.6;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg .off{opacity:.35}
+svg .lbl{font-size:12px;paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,44px);margin-top:28px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:700;font-size:14px;color:var(--mute)}
+td:first-child{white-space:nowrap}
+code{font:14px/1.5 ui-monospace,"Cascadia Code",Menlo,monospace;overflow-wrap:anywhere}
+td code,p code,li code{background:var(--card);padding:1px 5px;border-radius:5px}
+.cmd{position:relative;margin:8px 0 14px}
+.cmd pre{margin:0;overflow-x:auto;background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 84px 12px 14px}
+.cmd button{position:absolute;top:6px;right:6px;min-height:36px;min-width:64px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:8px;font:14px "Noto Sans KR",sans-serif;cursor:pointer}
+.cmd button:hover{border-color:var(--acc)}
+ul{padding-left:20px;margin:0 0 12px}
+li{margin-bottom:6px;max-width:72ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin:18px 0 26px}
+.facts div{border-top:3px solid var(--acc);padding-top:8px}
+.facts b{display:block;font-size:14px;color:var(--mute);font-weight:500}
+.facts span{font-weight:700}
+details{border-bottom:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+details p{margin:8px 0 0}
+.note{color:var(--mute);font-size:14px}
+footer{border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}td:first-child{white-space:normal}}
+@media(max-width:600px){nav a{padding:0 11px;font-size:15px}table{font-size:14px}}
+
+header.band{padding-bottom:clamp(24px,3.5vw,48px)}
+.mt{margin-top:32px}
+.cmd pre{padding-right:14px}
+.links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-weight:500}
+.links a{color:var(--ink)}

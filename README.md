@@ -33,6 +33,7 @@ cd ~/projects/cloudian-support-translate && git pull --ff-only && ./deploy.sh
 - ARM64와 AMD64 이미지를 함께 만듭니다.
 
 ## 문서
+- [학습 노트: 구성도와 운영 방법](docs/study.md) (웹: https://translate.soultreelee.com/study)
 - [Windows 앱 사용법](docs/windows.md)
 - [리눅스 서버 설치와 Windows에서 옮기기](docs/linux-docker.md)
 - [Windows와 웹 기능 대응표](docs/windows-web-migration.md)

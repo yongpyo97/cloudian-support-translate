@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>번역 서비스 학습 노트</title>
+<link rel="stylesheet" href="/static/study.css">
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>번역 서비스 학습 노트</h1>
+<p>Cloudian Support Translate가 어떻게 만들어지고 운영되는지 정리했습니다.</p>
+<p class="links"><a href="https://soultreelee.com/">전체 서버 구성 보기</a></p>
+</div></header>
+<main><section class="band"><div class="wrap">
+
+<h2>번역: 메일과 Telegram 사이를 오가는 두 개의 고리</h2>
+<p class="lead">Cloudian 지원 메일을 한국어로 번역해 Telegram으로 알리고, Telegram에서 쓴 답장을 영어 메일로 바꿔 보냅니다. 위쪽 고리는 들어오는 메일, 아래쪽 고리는 나가는 회신입니다. 관리 화면에서 계정과 설정을 바꿉니다. 주소: <a href="https://translate.soultreelee.com">translate.soultreelee.com</a></p>
+<figure><div class="dg">
+<svg viewBox="0 0 960 380" role="img" aria-label="IMAP 메일을 확인해 Codex로 번역하고 Telegram으로 알리며, Telegram 답장으로 회신 초안을 만들어 SMTP로 보내는 두 개의 흐름">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="bx" x="16" y="50" width="150" height="54" rx="8"/><text class="t" x="28" y="73">IMAP 메일함</text><text class="s" x="28" y="92">Cloudian 지원 메일</text>
+<rect class="bx" x="16" y="163" width="150" height="54" rx="8"/><text class="t" x="28" y="186">관리자 브라우저</text><text class="s" x="28" y="205">Access 로그인 + 터널</text>
+<rect class="bx" x="16" y="276" width="150" height="54" rx="8"/><text class="t" x="28" y="299">SMTP 서버</text><text class="s" x="28" y="318">회신 발송</text>
+<rect class="zone" x="200" y="20" width="560" height="340" rx="12"/><text class="z" x="216" y="44">컨테이너 systemd-cloudian-support-translate</text>
+<rect class="bx" x="230" y="52" width="200" height="54" rx="8"/><text class="t" x="242" y="75">메일 확인</text><text class="s" x="242" y="94">mailbot_polling · imap</text>
+<rect class="bx" x="530" y="52" width="210" height="54" rx="8"/><text class="t" x="542" y="75">Codex 번역</text><text class="s" x="542" y="94">mailbot_codex</text>
+<rect class="bx" x="230" y="165" width="200" height="54" rx="8"/><text class="t" x="242" y="188">관리 화면 :8080</text><text class="s" x="242" y="207">mailbot_web</text>
+<rect class="bx" x="530" y="165" width="210" height="54" rx="8"/><text class="t" x="542" y="188">설정 · 처리 기록</text><text class="s" x="542" y="207">/data · /codex · secrets</text>
+<rect class="bx" x="530" y="278" width="210" height="54" rx="8"/><text class="t" x="542" y="301">회신 초안</text><text class="s" x="542" y="320">mailbot_reply · Codex</text>
+<rect class="bx" x="230" y="278" width="200" height="54" rx="8"/><text class="t" x="242" y="301">발송 + 사본 저장</text><text class="s" x="242" y="320">보낸 편지함에 저장</text>
+<rect class="bx" x="796" y="50" width="148" height="54" rx="8"/><text class="t" x="808" y="73">Telegram</text><text class="s" x="808" y="92">번역 알림</text>
+<rect class="bx" x="796" y="276" width="148" height="54" rx="8"/><text class="t" x="808" y="299">Telegram</text><text class="s" x="808" y="318">답장으로 본문 입력</text>
+<line class="hl" x1="166" y1="78" x2="228" y2="78" marker-end="url(#a3)"/><text class="lbl" x="172" y="70">새 메일</text>
+<line class="hl" x1="430" y1="78" x2="528" y2="78" marker-end="url(#a3)"/><text class="lbl" x="452" y="70">원문</text>
+<line class="hl" x1="740" y1="78" x2="794" y2="78" marker-end="url(#a3)"/>
+<line class="hl" x1="796" y1="304" x2="742" y2="304" marker-end="url(#a3)"/>
+<line class="hl" x1="530" y1="304" x2="432" y2="304" marker-end="url(#a3)"/><text class="lbl" x="440" y="296">확인 후 발송</text>
+<line class="hl" x1="230" y1="304" x2="168" y2="304" marker-end="url(#a3)"/>
+<line class="ln" x1="166" y1="191" x2="228" y2="191" marker-end="url(#a3)"/>
+<line class="ln" x1="430" y1="191" x2="528" y2="191" marker-end="url(#a3)"/><text class="lbl" x="452" y="183">설정 저장</text>
+<line class="ln dash" x1="635" y1="106" x2="635" y2="163"/><line class="ln dash" x1="635" y1="219" x2="635" y2="276"/>
+</svg></div>
+<figcaption>번역과 회신 초안은 컨테이너 안의 Codex CLI가 만듭니다. Codex 로그인 정보는 <code>/codex</code> 볼륨에 남아서 재시작해도 다시 로그인하지 않습니다.</figcaption></figure>
+
+<div class="facts">
+<div><b>기술</b><span>Python · Codex CLI</span></div>
+<div><b>이미지</b><span>GHCR · ARM64/AMD64</span></div>
+<div><b>로그인</b><span>Cloudflare Access</span></div>
+<div><b>저장소</b><span>yongpyo97/cloudian-support-translate</span></div>
+</div>
+
+<h2>배포 흐름</h2>
+<figure><div class="dg"><svg viewBox="0 0 1000 200" role="img" aria-label="배포 단계: GitHub 푸시, git pull, 백업, 교체, 응답 확인"><defs><marker id="p-translate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><g class=""><rect class="bx" x="20" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="82.57142857142857" y="57" text-anchor="middle">GitHub 푸시</text><text class="s" x="82.57142857142857" y="77" text-anchor="middle">PC에서</text></g><line class="hl" x1="145.14285714285714" y1="61" x2="158.14285714285714" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="159.14285714285714" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="221.71428571428572" y="57" text-anchor="middle">git pull</text><text class="s" x="221.71428571428572" y="77" text-anchor="middle">+ 이미지 받기</text></g><line class="hl" x1="284.2857142857143" y1="61" x2="297.2857142857143" y2="61" marker-end="url(#p-translate)"/><g class="off"><rect class="bx dash" x="298.2857142857143" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="360.85714285714283" y="57" text-anchor="middle">빌드</text><text class="s" x="360.85714285714283" y="77" text-anchor="middle">없음</text></g><line class="ln" x1="423.42857142857144" y1="61" x2="436.42857142857144" y2="61" marker-end="url(#p-translate)"/><g class="off"><rect class="bx dash" x="437.42857142857144" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="500" y="57" text-anchor="middle">테스트</text><text class="s" x="500" y="77" text-anchor="middle">없음</text></g><line class="ln" x1="562.5714285714286" y1="61" x2="575.5714285714286" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="576.5714285714286" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="639.1428571428571" y="57" text-anchor="middle">백업</text><text class="s" x="639.1428571428571" y="77" text-anchor="middle">멈추고 tar</text></g><line class="hl" x1="701.7142857142857" y1="61" x2="714.7142857142857" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="715.7142857142857" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="778.2857142857142" y="57" text-anchor="middle">교체</text><text class="s" x="778.2857142857142" y="77" text-anchor="middle">latest·previous</text></g><line class="hl" x1="840.8571428571428" y1="61" x2="853.8571428571428" y2="61" marker-end="url(#p-translate)"/><g class=""><rect class="bx" x="854.8571428571429" y="30" width="125.14285714285714" height="62" rx="8"/><text class="t" x="917.4285714285714" y="57" text-anchor="middle">응답 확인</text><text class="s" x="917.4285714285714" y="77" text-anchor="middle">3분 안에</text></g><path class="hl" d="M893.4285714285714 92 L893.4285714285714 110 L708.7142857142857 110 L708.7142857142857 128" marker-end="url(#p-translate)"/><rect class="bx" x="576.5714285714286" y="130" width="264.2857142857143" height="46" rx="8"/><text class="t" x="708.7142857142857" y="158" text-anchor="middle">정상이면 완료</text><path class="ln dash" d="M941.4285714285714 92 L941.4285714285714 128" marker-end="url(#p-translate)"/><rect class="bx dash" x="854.8571428571429" y="130" width="125.14285714285714" height="46" rx="8"/><text class="t" x="917.4285714285714" y="151" text-anchor="middle">실패하면</text><text class="s" x="917.4285714285714" y="168" text-anchor="middle">직전 설정으로</text></svg></div><figcaption>이 서비스만 서버에서 빌드하지 않습니다. GitHub Actions가 테스트한 이미지를 GHCR에 올리고, 서버는 Quadlet 파일에 적힌 태그를 받아 씁니다.</figcaption></figure>
+
+<div class="cols">
+<div>
+<h2>코드 구조</h2>
+<div class="tbl"><table><thead><tr><th>경로</th><th>하는 일</th></tr></thead><tbody>
+<tr><td><code>src/mailbot_web*.py</code></td><td>리눅스판 관리 화면, Access 검증, Codex 연결</td></tr>
+<tr><td><code>src/mailbot_polling.py · imap</code></td><td>메일함을 주기적으로 확인</td></tr>
+<tr><td><code>src/mailbot_message.py</code></td><td>메일 원문 해석, 중복 판정</td></tr>
+<tr><td><code>src/mailbot_codex.py</code></td><td>Codex로 번역</td></tr>
+<tr><td><code>src/mailbot_reply.py</code></td><td>회신 초안 만들기와 SMTP 발송</td></tr>
+<tr><td><code>src/mailbot_telegram.py · notifications</code></td><td>Telegram 알림과 버튼 처리</td></tr>
+<tr><td><code>src/mailbot_state.py · settings</code></td><td>처리 기록과 설정 저장</td></tr>
+<tr><td><code>src/mailbot_gui*.py · windows</code></td><td>Windows 앱 화면(서버판에서는 안 씀)</td></tr>
+<tr><td><code>Dockerfile · compose.yaml</code></td><td>리눅스 이미지, Docker Compose 설치용</td></tr>
+<tr><td><code>.github/workflows</code></td><td>이미지 빌드·검증·태그 발행</td></tr>
+<tr><td><code>deploy/ · deploy.sh</code></td><td>OCI 서버용 Quadlet 파일과 배포 스크립트</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h2>운영 설명서</h2>
+<h3>새 버전 배포</h3>
+<ol>
+<li><code>linux-v*</code> 태그를 푸시해 GitHub Actions가 이미지를 만들게 합니다.</li>
+<li><code>deploy/cloudian-support-translate.container</code>의 <code>Image=</code> 태그를 바꿔 커밋합니다.</li>
+<li>서버에서 배포합니다.</li>
+</ol>
+<div class="cmd"><pre><code>cd ~/projects/cloudian-support-translate && git pull --ff-only && ./deploy.sh</code></pre></div>
+<h3>상태 확인</h3>
+<div class="cmd"><pre><code>curl -s http://127.0.0.1:18084/healthz
+podman logs --tail 50 systemd-cloudian-support-translate</code></pre></div>
+<h3>되돌리기</h3>
+<p>배포 전 설정은 <code>~/.local/share/cloudian-support-translate/backups/previous.container</code>에 있습니다.</p>
+<div class="cmd"><pre><code>cp ~/.local/share/cloudian-support-translate/backups/previous.container ~/.config/containers/systemd/cloudian-support-translate.container
+systemctl --user daemon-reload && systemctl --user restart cloudian-support-translate</code></pre></div>
+<p class="note">데이터 백업은 같은 폴더의 <code>*.tgz</code>(최근 5개)입니다. 파일 주인이 컨테이너 사용자라 풀 때는 <code>podman unshare tar</code>를 씁니다.</p>
+</div>
+</div>
+
+<h2 class="mt">공부 포인트</h2>
+<ul>
+<li><b>CI에서 빌드, 서버는 받기만</b>: 서버의 CPU를 쓰지 않고, 서버에 소스와 빌드 도구가 없어도 됩니다. 대신 이미지 태그가 무엇을 가리키는지가 중요해집니다.</li>
+<li><b>멀티 아키텍처 이미지</b>: 같은 태그 아래 ARM64와 AMD64 이미지가 함께 있어서, 서버 종류에 맞는 것을 Podman이 골라 받습니다.</li>
+<li><b>graceful stop</b>: <code>StopTimeout=210</code>은 메일을 처리하던 중에 끊지 않도록, 끝날 때까지 최대 210초 기다리는 설정입니다.</li>
+<li><b>[skip ci]</b>: 문서만 바꾼 커밋은 메시지에 <code>[skip ci]</code>를 넣어 이미지가 다시 빌드되지 않게 했습니다.</li>
+</ul>
+<details><summary>릴리즈 태그를 <code>linux-v1.0.12.11</code>이 아니라 <code>v1.0.12-linux.11</code>로 지은 이유는?</summary><p>워크플로가 <code>linux-v*</code> 태그 푸시를 감지하면 이미지를 새로 빌드해 같은 이름으로 올립니다. 이미 검증된 이미지를 덮어쓰지 않으려고 다른 형식을 썼습니다.</p></details>
+<details><summary>Quadlet에서 이미지를 digest 대신 태그로 고정해도 괜찮은 이유는?</summary><p><code>linux-v*</code> 태그는 검증 워크플로만 만들고 다시 쓰지 않는다는 약속으로 운영합니다. 태그가 읽기 쉽고, 저장소에서 어떤 버전이 돌고 있는지 바로 보입니다. 더 엄격하게 하려면 digest로 고정합니다.</p></details>
+
+</div></section></main>
+<footer class="band"><div class="wrap">
+<p>2026-12-06 기준 서버 상태로 작성했습니다. 키, 토큰, IP 같은 비밀값은 넣지 않았습니다.</p>
+</div></footer>
+</body>
+</html>
